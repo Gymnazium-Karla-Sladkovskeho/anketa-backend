@@ -958,14 +958,7 @@
         "summary": "vytvoření nového listu studentů",
         "responses": {
           "201": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/id_student_list_br"
-                }
-              }
-            }
+            "description": "OK"
           },
           "400": {
             "description": "Bad request"
@@ -1096,9 +1089,6 @@
         "responses": {
           "204": {
             "description": "No content"
-          },
-          "400": {
-            "description": "Bad request"
           },
           "401": {
             "description": "Unauthorized"
@@ -1629,33 +1619,6 @@
         ]
       },
 
-      "id_teacher_br_scroll": {
-        "type": "object",
-        "properties": {
-          "page": {
-            "type": "number"
-          },
-          "total_pages": {
-            "type":"number"
-          },
-          "page_size": {
-            "type": "number"
-          },
-          "payload": {
-            "type": "array",
-            "items": {
-                "$ref": "#/components/schemas/id_teacher"
-            }
-          }
-
-        },
-        "required": [
-          "page",
-          "total_pages",
-          "page_size",
-          "payload"
-        ]
-      },
       "id_teacher": {
         "type": "object",
         "properties": {
@@ -1944,9 +1907,6 @@
           "id": {
             "type": "number"
           },
-          "student_list": {
-            "type": ["number", "null"]
-          },
           "name": {
             "type": "string"
           },
@@ -2013,10 +1973,10 @@
           "page": {
             "type": "number"
           },
-          "total_pages": {
+          "totalPages": {
             "type":"number"
           },
-          "page_size": {
+          "pageSize": {
             "type": "number"
           },
           "payload": {
@@ -2061,9 +2021,6 @@
           "name": {
             "type": "string"
           },
-          "student_list": {
-            "type": "number"
-          },
           "from": {
             "type": "string",
             "format": "date-time"
@@ -2082,8 +2039,7 @@
         "required": [
           "name",
           "from",
-          "to",
-          "student_list"
+          "to"
         ]
       },
       "poll_pa": {
@@ -2091,9 +2047,6 @@
         "properties": {
           "name": {
             "type": "string"
-          },
-          "student_list": {
-            "type": "number"
           },
           "to": {
             "type": "string",
