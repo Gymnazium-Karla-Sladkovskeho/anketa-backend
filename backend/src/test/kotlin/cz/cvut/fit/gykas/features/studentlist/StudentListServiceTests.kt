@@ -4,10 +4,12 @@ import cz.cvut.fit.gykas.features.pollcreator.domain.PollCreator
 import cz.cvut.fit.gykas.features.student.domain.Student
 import cz.cvut.fit.gykas.features.studentlist.application.StudentListService
 import cz.cvut.fit.gykas.features.studentlist.domain.ExplicitStudentList
+import cz.cvut.fit.gykas.features.studentlist.domain.DeleteStudentListResult
 import cz.cvut.fit.gykas.features.studentlist.domain.StudentList
 import cz.cvut.fit.gykas.features.studentlist.domain.StudentListRepository
 import cz.cvut.fit.gykas.features.studentlist.domain.StudentListWithStudents
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import kotlin.collections.toTypedArray
@@ -45,7 +47,7 @@ class StudentListServiceTests {
 
             coEvery { slr.findAllOfPollCreator(creator.id) } returns exp
 
-            coEvery { slr.deleteOfPollCreator(creator.id, any()) } returns false
+            coEvery { slr.deleteOfPollCreator(creator.id, any()) } returns DeleteStudentListResult.NOT_FOUND
             coEvery { slr.createOfPollCreator(creator.id,
                 "new",
                 listOf(1)) } returns StudentList(7, "new")
@@ -55,7 +57,7 @@ class StudentListServiceTests {
             for ((id, name) in listOfStudLists) {
                 val slws = StudentListWithStudents(id, name, listOf(stud))
                 coEvery { slr.findByIdOfPollCreator(creator.id, id) } returns slws
-                coEvery { slr.deleteOfPollCreator(creator.id, id) } returns true
+                coEvery { slr.deleteOfPollCreator(creator.id, id) } returns DeleteStudentListResult.DELETED
                 coEvery { slr.updateOfPollCreator(creator.id,
                     id,
                     "edit",
@@ -110,22 +112,22 @@ class StudentListServiceTests {
     @Test
     fun deletesListById() = runBlocking {
         for (i in 1..3) {
-            assertEquals(true,studentListService.deleteOfPollCreator(1, i))
+            assertEquals(DeleteStudentListResult.DELETED,studentListService.deleteOfPollCreator(1, i))
         }
 
         for (i in 4..6) {
-            assertEquals(true,studentListService.deleteOfPollCreator(2, i))
+            assertEquals(DeleteStudentListResult.DELETED,studentListService.deleteOfPollCreator(2, i))
         }
     }
 
     @Test
     fun deleteListByIdFails() = runBlocking {
         for (i in 1..3) {
-            assertEquals(false,studentListService.deleteOfPollCreator(2, i))
+            assertEquals(DeleteStudentListResult.NOT_FOUND,studentListService.deleteOfPollCreator(2, i))
         }
 
         for (i in 4..6) {
-            assertEquals(false,studentListService.deleteOfPollCreator(1, i))
+            assertEquals(DeleteStudentListResult.NOT_FOUND,studentListService.deleteOfPollCreator(1, i))
         }
     }
 
@@ -162,6 +164,7 @@ class StudentListServiceTests {
                 "",
                 listOf(stud.id)
             )
+
             assertEquals(false,upd)
         }
 
@@ -203,6 +206,13 @@ class StudentListServiceTests {
             "myList2",
             listOf(stud.id)
         )
+        val upd2 = studentListService.updateOfPollCreator(
+            1,
+            1,
+            null,
+            listOf(stud.id)
+        )
         assertEquals(false,upd)
+        assertEquals(false,upd2)
     }
 }

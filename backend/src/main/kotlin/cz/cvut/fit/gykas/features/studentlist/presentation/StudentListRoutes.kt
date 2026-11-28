@@ -7,7 +7,9 @@ import cz.cvut.fit.gykas.core.auth.ROLE_TEACHER
 import cz.cvut.fit.gykas.core.auth.withRoles
 import cz.cvut.fit.gykas.features.auth.application.AuthService
 import cz.cvut.fit.gykas.features.studentlist.application.StudentListService
+import cz.cvut.fit.gykas.features.studentlist.domain.DeleteStudentListResult
 import cz.cvut.fit.gykas.features.studentlist.presentation.dto.CreateStudentListRequest
+import cz.cvut.fit.gykas.features.studentlist.presentation.dto.EditStudentListRequest
 import cz.cvut.fit.gykas.features.studentlist.presentation.dto.toCreateStudentResponse
 import cz.cvut.fit.gykas.features.studentlist.presentation.dto.toStudentListReponse
 import io.ktor.http.ContentType
@@ -47,7 +49,7 @@ fun Route.studentListModule(studentListService: StudentListService, authService:
                 userId,
                 request.name,
                 request.students
-            )
+            ) ?: return@post call.respond(HttpStatusCode.BadRequest)
 
             call.respond(HttpStatusCode.Created, list.toCreateStudentResponse())
         }
@@ -73,11 +75,12 @@ fun Route.studentListModule(studentListService: StudentListService, authService:
             val userId = getUserId() ?: return@put call.respond(HttpStatusCode.Unauthorized)
             val id = call.pathParameters["id"]?.toIntOrNull() ?: return@put call.respond(HttpStatusCode.BadRequest)
 
-            val request = call.receive<CreateStudentListRequest>()
+            val request = call.receive<EditStudentListRequest>()
 
             val ok = studentListService.updateOfPollCreator(
                 userId,
-                id, request.name,
+                id,
+                request.name,
                 request.students)
 
             if (!ok) {
@@ -92,13 +95,11 @@ fun Route.studentListModule(studentListService: StudentListService, authService:
             val id = call.pathParameters["id"]?.toIntOrNull()
                 ?: return@delete call.respond(HttpStatusCode.BadRequest)
 
-            val ok = studentListService.deleteOfPollCreator(userId, id)
-
-            if (!ok) {
-                return@delete call.respond(HttpStatusCode.NotFound)
+            when (studentListService.deleteOfPollCreator(userId, id)) {
+                DeleteStudentListResult.NOT_FOUND -> call.respond(HttpStatusCode.NotFound)
+                DeleteStudentListResult.IN_USE -> call.respond(HttpStatusCode.BadRequest)
+                DeleteStudentListResult.DELETED -> call.respond(HttpStatusCode.NoContent)
             }
-
-            call.respond(HttpStatusCode.NoContent)
         }
     }
 }

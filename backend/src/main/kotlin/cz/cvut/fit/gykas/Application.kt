@@ -22,6 +22,10 @@ import cz.cvut.fit.gykas.features.student.infrastructure.ClassRepositoryImpl
 import cz.cvut.fit.gykas.features.student.infrastructure.StudentRepositoryImpl
 import cz.cvut.fit.gykas.features.student.presentation.classModule
 import cz.cvut.fit.gykas.features.student.presentation.studentModule
+import cz.cvut.fit.gykas.features.studentlist.application.StudentListService
+import cz.cvut.fit.gykas.features.studentlist.domain.StudentListRepository
+import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentListRepositoryImpl
+import cz.cvut.fit.gykas.features.studentlist.presentation.studentListModule
 import cz.cvut.fit.gykas.features.teacher.application.TeacherService
 import cz.cvut.fit.gykas.features.teacher.domain.TeacherRepository
 import cz.cvut.fit.gykas.features.teacher.infrastructure.TeacherRepositoryImpl
@@ -47,6 +51,11 @@ fun Application.module() {
             )
         }
         provide {
+            StudentListService(
+                resolve()
+            )
+        }
+        provide {
             TeacherService(
                 resolve(),
                 resolve(),
@@ -59,6 +68,7 @@ fun Application.module() {
         provide<UserRepository> { UserRepositoryImpl() }
         provide<ClassRepository> { ClassRepositoryImpl() }
         provide<StudentRepository> { StudentRepositoryImpl() }
+        provide<StudentListRepository> { StudentListRepositoryImpl() }
         provide { AuthService(resolve(), resolve(), resolve()) }
     }
 
@@ -72,6 +82,7 @@ fun Application.module() {
     val roleService: RoleService by dependencies
     val classService: ClassService by dependencies
     val studentService: StudentService by dependencies
+    val studentListService: StudentListService by dependencies
     val teacherService: TeacherService by dependencies
 
     routing {
@@ -90,6 +101,11 @@ fun Application.module() {
         route("/student") {
             authenticate("auth") {
                 studentModule(studentService, authService)
+            }
+        }
+        route("/student_list") {
+            authenticate("auth") {
+                studentListModule(studentListService, authService)
             }
         }
         route("/teacher") {
