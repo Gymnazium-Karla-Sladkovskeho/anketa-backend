@@ -6,8 +6,8 @@ import cz.cvut.fit.gykas.entities.CloseQuestionOptions
 import cz.cvut.fit.gykas.entities.PollTemplates
 import cz.cvut.fit.gykas.entities.Polls
 import cz.cvut.fit.gykas.entities.Questions
-import cz.cvut.fit.gykas.entities.StudentLists
-import cz.cvut.fit.gykas.entities.StudentListsStudents
+import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentLists
+import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentListsStudents
 import cz.cvut.fit.gykas.features.admin.infrastructure.Admins
 import cz.cvut.fit.gykas.features.pollcreator.infrastructure.PollCreators
 import cz.cvut.fit.gykas.features.auth.infrastructure.Users
