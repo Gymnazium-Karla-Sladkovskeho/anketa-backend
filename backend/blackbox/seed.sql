@@ -47,3 +47,18 @@ INSERT INTO poll_creators (id) VALUES (2), (3);
 INSERT INTO admins (id) VALUES (2);
 
 INSERT INTO teachers (id, is_active) VALUES (3, true);
+
+-- Creator 2 owns a named and an unnamed list.
+-- Creator 3 owns a separate list for ownership checks.
+INSERT INTO student_lists (id, poll_creators_id, name) VALUES
+    (1, 2, 'student-list'),
+    (2, 2, NULL),
+    (3, 3, 'other-owner-list');
+
+SELECT setval(pg_get_serial_sequence('student_lists', 'id'), 3);
+
+INSERT INTO student_lists_students (student_lists_id, students_id) VALUES
+    (1, 1),
+    (2, 1),
+    (3, 1);
+
