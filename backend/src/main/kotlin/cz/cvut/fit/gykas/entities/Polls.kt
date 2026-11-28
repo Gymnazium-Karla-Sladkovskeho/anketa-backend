@@ -2,6 +2,8 @@ package cz.cvut.fit.gykas.entities
 
 import cz.cvut.fit.gykas.features.pollcreator.infrastructure.PollCreatorEntity
 import cz.cvut.fit.gykas.features.pollcreator.infrastructure.PollCreators
+import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentListEntity
+import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentLists
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
 import org.jetbrains.exposed.v1.dao.IntEntity

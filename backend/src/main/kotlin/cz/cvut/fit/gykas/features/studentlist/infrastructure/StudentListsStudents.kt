@@ -1,4 +1,4 @@
-package cz.cvut.fit.gykas.entities
+package cz.cvut.fit.gykas.features.studentlist.infrastructure
 
 import org.jetbrains.exposed.v1.core.dao.id.CompositeID
 import org.jetbrains.exposed.v1.core.dao.id.CompositeIdTable
