@@ -1,4 +1,4 @@
-import { API_URL, USE_MOCKS } from '$lib/core/constants';
+import { API_URL } from '$lib/core/constants';
 import { getAccessToken } from './token';
 
 export class ApiError extends Error {
@@ -9,17 +9,26 @@ export class ApiError extends Error {
 }
 
 async function request(path: string, init: RequestInit): Promise<Response> {
-    if (!path.startsWith('/') || path.startsWith('//')) throw new Error('Expected an API-relative path');
+    if (!path.startsWith('/') || path.startsWith('//')) {
+        throw new Error('Expected an API-relative path');
+    }
+
     const headers = new Headers(init.headers);
-    if (typeof init.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+    if (typeof init.body === 'string' && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+    }
     const token = getAccessToken();
-    if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
-    const url = new URL(`${API_URL.replace(/\/$/, '')}${path}`, typeof location === 'undefined' ? 'http://localhost' : location.origin);
-    const req = new Request(url, { credentials: 'include', ...init, headers });
-    const response = USE_MOCKS
-        ? await (await import('./mocks/server')).mockFetch(req)
-        : await fetch(req);
-    if (!response.ok) throw new ApiError(response.status, (await response.text()) || response.statusText || `HTTP ${response.status}`);
+    if (token && !headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    const base = API_URL.replace(/\/$/, '');
+    const url = new URL(`${base}${path}`, globalThis.location?.origin ?? 'http://localhost');
+    const response = await fetch(new Request(url, { ...init, headers }));
+    if (!response.ok) {
+        const message = (await response.text()) || response.statusText || `HTTP ${response.status}`;
+        throw new ApiError(response.status, message);
+    }
     return response;
 }
 

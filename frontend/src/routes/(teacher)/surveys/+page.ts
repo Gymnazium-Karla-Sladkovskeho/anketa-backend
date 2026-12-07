@@ -4,9 +4,8 @@ import type { PageLoad } from './$types';
 
 export const load: PageLoad = async ({ parent }) => {
     await parent();
-    try { return { polls: await surveysApi.own(), failed: false }; }
+    try { return { polls: await surveysApi.own(), failure: null }; }
     catch (error) {
-        if (error instanceof ApiError || error instanceof TypeError) return { polls: [], failed: true };
-        throw error;
+        return { polls: [], failure: error instanceof ApiError ? error.status : 0 };
     }
 };

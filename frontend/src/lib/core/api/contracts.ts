@@ -4,9 +4,14 @@ export type TokenResponse = { access_token: string; token_type: string; expires_
 export type CurrentUserResponse = { name: string; lastname: string; role: string };
 export type GeneratedCredentials = { username: string; password: string };
 export type TeacherInput = { name: string; lastname: string };
-export type Teacher = TeacherInput & { id: number; active: boolean };
-export type StudentInput = TeacherInput & { class?: string };
-export type Student = StudentInput & { id: number };
+export type TeacherCreateInput = TeacherInput & { username: string };
+export type Teacher = TeacherInput & { id: number; active: boolean; username?: string };
+// Kotlin requires a class for both writes and a username only when creating a student.
+export type StudentInput = TeacherInput & { class: string };
+export type StudentCreateInput = StudentInput & { username: string };
+// Student-list member DTOs may contain only identity fields.
+export type Student = TeacherInput & { id: number; class?: string; username?: string };
+export type SchoolClass = { name: string };
 export type StudentListInput = { name?: string; students: { id: number }[] };
 export type StudentList = { id: number; name?: string; students: Student[] };
 export type StudentListSummary = { id: number; name?: string };
@@ -21,5 +26,6 @@ export type TemplateSummary = Pick<Template, 'id' | 'name'>;
 export type PollInput = { name: string; from: string; to: string; questions?: Question[] };
 export type PollSummary = Omit<PollInput, 'questions'> & { id: number; teacher: Teacher };
 export type Poll = PollSummary & { questions?: Question[] };
+export type TeacherPage = { page: number; total_pages: number; page_size: number; payload: Teacher[] };
 export type PollPage = { page: number; totalPages: number; pageSize: number; payload: PollSummary[] };
 // Response submission DTO intentionally omitted: poll_resp_cr is contradictory and lacks anonymity.

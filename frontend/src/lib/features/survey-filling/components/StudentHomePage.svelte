@@ -1,9 +1,10 @@
 <script lang="ts">
+    import SurveyLoadError from '$lib/core/ui/SurveyLoadError.svelte';
     import { onMount } from 'svelte';
     import { t } from '$lib/core/i18n/index.svelte';
     import type { PollSummary } from '$lib/core/api/contracts';
 
-    let { polls, failed = false }: { polls: PollSummary[]; failed?: boolean } = $props();
+    let { polls, failure = null }: { polls: PollSummary[]; failure?: number | null } = $props();
     let now = $state(Date.now());
     const active = $derived(polls.filter(poll => Date.parse(poll.from) <= now && Date.parse(poll.to) > now));
     const closed = $derived(polls.filter(poll => Date.parse(poll.to) <= now));
@@ -17,8 +18,8 @@
 
         <main>
             <h1 class="sr-only">{t('surveys.heading')}</h1>
-            {#if failed}
-                <p class="load-error" role="alert">{t('surveys.loadFailed')}</p>
+            {#if failure !== null}
+                <SurveyLoadError status={failure} />
             {:else}
             <div class="survey-columns">
                 {#each ['active', 'completed'] as kind}
@@ -55,7 +56,6 @@
     .survey-row > span { overflow-wrap: anywhere; }
     .survey-row a { flex-shrink: 0; font-weight: 600; padding: .35rem .6rem; border-radius: .5rem; background: var(--panel); text-decoration: none; font-size: .75rem; }
     .survey-row a:hover { text-decoration: underline; text-underline-offset: 3px; }
-    .load-error { padding: 2rem; text-align: center; }
     .completed { border-color: var(--completed-border); }
     .empty-panel p { max-width: 17rem; font-size: .875rem; line-height: 1.5; }
     @media (min-width: 701px) { .chevron { opacity: 0; } summary:hover .chevron, summary:focus-visible .chevron { opacity: 1; } }

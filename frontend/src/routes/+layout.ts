@@ -1,12 +1,2 @@
-import { USE_MOCKS } from '$lib/core/constants';
-
-// Pure SPA: the backend is a separate Kotlin service.
+// The frontend runs as a SPA against a separate Kotlin API.
 export const ssr = false;
-let mocksReady: Promise<void> | undefined;
-
-export async function load() {
-    if (USE_MOCKS) {
-        mocksReady ??= import('./mock-api').then(({ initializeMocks }) => initializeMocks());
-        await mocksReady;
-    }
-}

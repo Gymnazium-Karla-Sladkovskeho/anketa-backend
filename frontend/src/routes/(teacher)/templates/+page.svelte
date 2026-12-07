@@ -1,1 +1,6 @@
-<h1 class="p-8 text-2xl font-bold">Templates</h1>
+<script lang="ts">
+    import { TemplatesPage } from '$lib/features/templates';
+    let { data } = $props();
+</script>
+
+<TemplatesPage sources={data.sources} failed={data.failed} />

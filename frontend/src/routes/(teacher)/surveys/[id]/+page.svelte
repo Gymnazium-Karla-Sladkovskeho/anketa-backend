@@ -1,1 +1,5 @@
-<h1 class="p-8 text-2xl font-bold">Survey detail</h1>
+<script lang="ts">
+    import { SurveyDetailPage } from '$lib/features/surveys';
+    let { data } = $props();
+</script>
+{#key data.poll?.id}<SurveyDetailPage poll={data.poll} />{/key}
