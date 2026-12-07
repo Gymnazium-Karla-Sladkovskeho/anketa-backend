@@ -11,3 +11,13 @@ export const templatesApi = {
     update: (id: number, value: TemplateInput, global = false) => api(path(global, id), { method: 'PUT', body: JSON.stringify(value) }),
     remove: (id: number, global = false) => api(path(global, id), { method: 'DELETE' })
 };
+
+export type TemplateSource = TemplateSummary & { global: boolean };
+
+export async function getTemplateSources(): Promise<TemplateSource[]> {
+    const [personal, global] = await Promise.all([templatesApi.list(false), templatesApi.listGlobal()]);
+    return [
+        ...personal.map(template => ({ ...template, global: false })),
+        ...global.map(template => ({ ...template, global: true }))
+    ];
+}

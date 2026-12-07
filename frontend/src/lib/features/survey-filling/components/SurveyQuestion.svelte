@@ -2,7 +2,7 @@
     import { t } from '$lib/core/i18n/index.svelte';
     import type { FillingQuestion } from '../model/types';
     let { question, index }: { question: FillingQuestion; index: number } = $props();
-    let rating = $state(0);
+    const ratings = [1, 2, 3, 4] as const;
 </script>
 
 <fieldset class="question-card">
@@ -14,22 +14,21 @@
         {:else if question.type === 'CLOSE'}
             {#each question.choices as choice, choiceIndex}
                 <label class="choice">
-                    <input type={question.multiple ? 'checkbox' : 'radio'} name={`answer-${index}`} value={choiceIndex} />
+                    <input type="radio" name={`answer-${index}`} value={choiceIndex} />
                     <span>{choice.name}</span>
                 </label>
             {/each}
-        {:else if question.min !== undefined && question.max !== undefined}
-            <div class="rating">
-                <label class="sr-only" for={`answer-${index}`}>{question.name}</label>
-                <output for={`answer-${index}`}>{rating}</output>
-                <input id={`answer-${index}`} name={`answer-${index}`} type="range" min={question.min} max={question.max} step="1" bind:value={rating} />
-                <div class="ticks" aria-hidden="true">
-                    {#each Array.from({ length: question.max - question.min + 1 }, (_, i) => question.min! + i) as tick}<span>{tick}</span>{/each}
-                </div>
-            </div>
         {:else}
-            <label for={`answer-${index}`} class="sr-only">{question.name}</label>
-            <input id={`answer-${index}`} name={`answer-${index}`} type="number" step="any" class="number-input" />
+            <div class="rating">
+                {#each ratings as value}
+                    <label class="rating-option">
+                        <input class="sr-only" type="radio" name={`answer-${index}`} {value}
+                            aria-label={value === 1 ? `1 — ${t('filling.disagree')}` : value === 4 ? `4 — ${t('filling.agree')}` : String(value)} />
+                        <span>{value}</span>
+                    </label>
+                {/each}
+            </div>
+            <div class="rating-endpoints" aria-hidden="true"><span>{t('filling.disagree')}</span><span>{t('filling.agree')}</span></div>
         {/if}
     </div>
 </fieldset>
@@ -43,17 +42,17 @@
     textarea::placeholder { color: #7a858b; }
     .choice { display: flex; align-items: flex-start; gap: .55rem; font-size: .85rem; line-height: 1.5; padding: .3rem 0; cursor: pointer; }
     .choice input { flex-shrink: 0; width: 1rem; height: 1rem; margin-top: .15rem; accent-color: #294350; }
-    .rating { position: relative; padding: 2.5rem 0 .5rem; }
-    .rating output { position: absolute; right: 0; top: 0; font-size: .75rem; font-weight: 600; }
-    input[type='range'] { display: block; width: 100%; accent-color: #294350; cursor: pointer; }
-    .ticks { display: flex; justify-content: space-between; gap: .1rem; margin-top: .4rem; color: #536571; font-size: .7rem; }
-    .number-input { width: 100%; border: 1px solid #8297a2; border-radius: .3rem; padding: .65rem; }
+    .rating { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem; margin-top: 1.25rem; }
+    .rating-option { cursor: pointer; }
+    .rating-option span { display: grid; place-items: center; min-height: 44px; border: 1px solid #8297a2; border-radius: .4rem; font-weight: 600; }
+    .rating-option input:checked + span { background: #294350; color: white; }
+    .rating-option input:focus-visible + span { outline: 2px solid #294350; outline-offset: 2px; }
+    .rating-endpoints { display: flex; justify-content: space-between; gap: .5rem; margin-top: .5rem; font-size: .8rem; }
     @media (max-width: 700px) {
         legend { font-size: .75rem; padding: .4rem .5rem; }
         .question-content { min-height: 135px; padding: .6rem; }
         .text-content { padding: 0; }
         .choice, textarea { font-size: .8rem; }
         textarea { min-height: 145px; padding: .6rem; }
-        .ticks { font-size: .65rem; }
     }
 </style>

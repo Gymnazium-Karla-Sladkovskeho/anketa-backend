@@ -1,10 +1,21 @@
 import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-auto';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 
-export default defineConfig({
-	plugins: [
+export default defineConfig(({ mode }) => {
+    const proxyTarget = loadEnv(mode, '.', 'API_PROXY_TARGET').API_PROXY_TARGET;
+    return {
+        server: proxyTarget ? {
+            proxy: {
+                '/api': {
+                    target: proxyTarget,
+                    changeOrigin: true,
+                    rewrite: path => path.replace(/^\/api(?=\/|$)/, '')
+                }
+            }
+        } : undefined,
+        plugins: [
 		tailwindcss(),
 		sveltekit({
 			compilerOptions: {
@@ -18,4 +29,5 @@ export default defineConfig({
 			adapter: adapter()
 		})
 	]
+    };
 });

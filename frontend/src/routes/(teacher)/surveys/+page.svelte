@@ -3,4 +3,4 @@
     let { data } = $props();
 </script>
 
-<TeacherHomePage polls={data.polls} failed={data.failed} />
+<TeacherHomePage polls={data.polls} failure={data.failure} />

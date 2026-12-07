@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ApiError } from '$lib/core/api';
 	import { goto } from '$app/navigation';
 	import schoolPattern from '$lib/assets/school-pattern.svg';
 	import { Brand, Button } from '$lib/core/ui';
@@ -23,10 +24,10 @@
 		try {
 			const user = await loginRequest({ login: login.trim(), password });
 			session.user = user;
-			await goto(homeFor(user.role));
-		} catch {
+			await goto(user.role === 'student' && user.mustChangePassword ? '/change-password' : homeFor(user.role));
+		} catch (error) {
 			status = 'error';
-			errorText = t('login.failed');
+			errorText = t(error instanceof ApiError && error.status === 401 ? 'login.failed' : 'login.unavailable');
 		}
 	}
 </script>
@@ -82,13 +83,13 @@
     .language { position: absolute; top: 2rem; right: 2.5rem; font-size: .75rem; font-weight: 600; display: flex; gap: .6rem; padding: .5rem; }
     .login-content { width: 100%; max-width: 20rem; }
     h1 { font: 2rem/1.2 Georgia, serif; margin: 0 0 .7rem; }
-    .intro { color: #71818a; font-size: .875rem; margin-bottom: 2.2rem; }
+    .intro { color: #526570; font-size: .875rem; margin-bottom: 2.2rem; }
     fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
     label { display: block; font-size: .75rem; font-weight: 600; margin: 1.2rem 0 .5rem; }
-    input { width: 100%; height: 2.8rem; border: 1px solid #9aaab2; border-radius: .35rem; padding: .6rem .8rem; background: #fff; color: var(--ink); }
+    input { width: 100%; height: 2.8rem; border: 1px solid #818f99; border-radius: .35rem; padding: .6rem .8rem; background: #fff; color: var(--ink); }
     input:focus { outline: 2px solid #6b9696; border-color: transparent; }
     .error { min-height: 1.5rem; margin: .6rem 0; font-size: .75rem; color: #a12f39; }
-    .help { margin: 1.2rem 0 0; font-size: .75rem; line-height: 1.7; color: #71818a; }
+    .help { margin: 1.2rem 0 0; font-size: .75rem; line-height: 1.7; color: #526570; }
     .mobile-brand, .mobile-school { display: none; }
     @media (max-width: 700px) {
         .login-layout { display: block; }
@@ -97,6 +98,6 @@
         .language { top: 1.3rem; right: 1.3rem; }
         .mobile-brand { display: block; margin-bottom: 3rem; }
         h1 { font-size: 1.65rem; }
-        .mobile-school { display: block; position: absolute; bottom: 1.5rem; font-size: .65rem; color: #71818a; }
+        .mobile-school { display: block; position: absolute; bottom: 1.5rem; font-size: .65rem; color: #526570; }
     }
 </style>
