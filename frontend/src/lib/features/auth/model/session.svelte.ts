@@ -5,6 +5,6 @@ import type { User } from './types';
 export const session = $state<{ user: User | null }>({ user: null });
 
 export function logout() {
-    clearAccessToken();
-    session.user = null;
+  clearAccessToken();
+  session.user = null;
 }
