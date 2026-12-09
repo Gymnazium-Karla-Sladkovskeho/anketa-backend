@@ -34,9 +34,9 @@ blackbox-api:
     - set -a; . backend/blackbox/test.env; set +a
     - export DEBIAN_FRONTEND=noninteractive
     - apt-get update -qq > /dev/null
-    - apt-get install -y -qq curl ca-certificates postgresql-client software-properties-common > /dev/null
-    - apt-add-repository -y ppa:lepapareil/hurl > /dev/null 2>&1
-    - apt-get install -y -qq hurl="${HURL_VERSION}"* > /dev/null
+    - apt-get install -y -qq curl ca-certificates postgresql-client > /dev/null
+    - curl -fsSL -o /tmp/hurl.deb "https://github.com/Orange-OpenSource/hurl/releases/download/${HURL_VERSION}/hurl_${HURL_VERSION}_amd64.deb"
+    - apt-get install -y -qq /tmp/hurl.deb > /dev/null
   script:
     - cd backend
     - createdb -h "$POSTGRES_HOST" -U "$POSTGRES_USER" "$POSTGRES_DB"
