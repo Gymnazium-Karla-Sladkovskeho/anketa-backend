@@ -17,15 +17,25 @@ export type StudentList = { id: number; name?: string; students: Student[] };
 export type StudentListSummary = { id: number; name?: string };
 // Follow the discriminator mapping; the CLOSE/NUMERIC enums are typos in the supplied spec.
 export type Question =
-    | { type: 'OPEN'; name: string }
-    | { type: 'CLOSE'; name: string; choices: { name: string }[] }
-    | { type: 'NUMERIC'; name: string };
+  | { type: 'OPEN'; name: string }
+  | { type: 'CLOSE'; name: string; choices: { name: string }[] }
+  | { type: 'NUMERIC'; name: string };
 export type TemplateInput = { name: string; questions: Question[] };
 export type Template = TemplateInput & { id: number };
 export type TemplateSummary = Pick<Template, 'id' | 'name'>;
 export type PollInput = { name: string; from: string; to: string; questions?: Question[] };
 export type PollSummary = Omit<PollInput, 'questions'> & { id: number; teacher: Teacher };
 export type Poll = PollSummary & { questions?: Question[] };
-export type TeacherPage = { page: number; total_pages: number; page_size: number; payload: Teacher[] };
-export type PollPage = { page: number; totalPages: number; pageSize: number; payload: PollSummary[] };
+export type TeacherPage = {
+  page: number;
+  total_pages: number;
+  page_size: number;
+  payload: Teacher[];
+};
+export type PollPage = {
+  page: number;
+  totalPages: number;
+  pageSize: number;
+  payload: PollSummary[];
+};
 // Response submission DTO intentionally omitted: poll_resp_cr is contradictory and lacks anonymity.
