@@ -57,10 +57,10 @@ blackbox-api:
     - |
       for i in $(seq 1 90); do
         kill -0 $BACKEND_PID 2>/dev/null || { echo "Backend crashed:"; tail -n 40 ../backend.log; exit 1; }
-        curl -fs "http://localhost:${BACKEND_PORT}/" > /dev/null && break
+        curl -fs "http://localhost:${BACKEND_PORT}/api/" > /dev/null && break
         sleep 2
       done
-    - curl -fsS "http://localhost:${BACKEND_PORT}/" > /dev/null
+    - curl -fsS "http://localhost:${BACKEND_PORT}/api/" > /dev/null
     - bash blackbox/run.sh
   artifacts:
     when: always

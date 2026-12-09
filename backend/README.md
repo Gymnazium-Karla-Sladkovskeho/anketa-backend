@@ -25,17 +25,23 @@ docker compose up -d postgres
 ./gradlew run
 ```
 
-Server starts at <http://localhost:8080>. Try it:
+Server starts at <http://localhost:8080>; all backend routes are mounted under `/api`.
+Try the smoke-test endpoint:
 
 ```bash
-curl -X POST http://localhost:8080/users \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Alice","email":"alice@example.com"}'   # 201 Created
-curl http://localhost:8080/users                      # 200 OK, JSON list
+curl http://localhost:8080/api/                       # 200 "Hello, World!"
 ```
 
-API docs (Swagger UI) are at <http://localhost:8080/openapi>, static content demo at
-<http://localhost:8080/static/index.html>.
+API docs (Swagger UI) are at <http://localhost:8080/api/openapi>, static content demo at
+<http://localhost:8080/api/static/index.html>. The API itself is exercised by the blackbox
+suite (see [Blackbox tests](#blackbox-tests-hurl)).
+
+### API base path
+
+`Application.module()` registers every route inside a single `route("/api")`, so the backend
+root `/` is not an API endpoint. Clients call `/api/...`; a reverse proxy should forward the
+`/api` prefix unchanged. Swagger is mounted at `/api/openapi` and generates paths with the
+same prefix.
 
 ---
 
@@ -128,8 +134,8 @@ src/main/kotlin/cz/cvut/fit/gykas/
 │     ├─ Serialization.kt           # ContentNegotiation with kotlinx.serialization JSON
 │     ├─ StatusPages.kt             # uncaught exceptions → 500
 │     ├─ Security.kt                # JWT bearer auth ("auth-jwt"), configured from application.yaml
-│     ├─ Http.kt                    # Swagger UI at /openapi (spec generated from the routing tree)
-│     └─ Routing.kt                 # GET / smoke-test route (no DB) + /static
+│     ├─ Http.kt                    # Swagger UI at /api/openapi (spec from the routing tree)
+│     └─ Routing.kt                 # GET /api/ smoke-test route (no DB) + /api/static
 └─ features/
    └─ user/                         # one vertical slice; copy this to add a new feature
       ├─ application                # usecases
@@ -150,10 +156,10 @@ src/main/kotlin/cz/cvut/fit/gykas/
 src/main/resources/
 ├─ application.yaml                 # ktor modules + postgres.* and jwt.* config (env-overridable)
 ├─ logback.xml                      # console logging
-└─ static/index.html                # served at /static/index.html
+└─ static/index.html                # served at /api/static/index.html
 
 src/test/kotlin/cz/cvut/fit/gykas/
-└─ ApplicationTest.kt               # smoke test for GET / (runs without a database)
+└─ ApplicationTest.kt               # smoke test for GET /api/ (runs without a database)
 ```
 
 Request flow for `GET /users/1`:
@@ -216,18 +222,21 @@ suspend fun <T> dbQuery(block: suspend JdbcTransaction.() -> T): T =
   (`secret`, `issuer`, `audience`, `realm`) comes from the `jwt.*` keys in `application.yaml`
   (env-overridable), not hardcoded. **No routes are protected by default** — wrap routes in
   `authenticate("auth-jwt") { ... }` to require a valid bearer token.
-- **`Http.kt`** — `swaggerUI(path = "openapi")`. With no explicit source configured, Ktor generates
-  the OpenAPI document from the application's routing tree (`ktor-server-routing-openapi`), so the
-  docs at <http://localhost:8080/openapi> always match the registered routes with zero maintenance.
-- **`Routing.kt`** — the classic `GET / → "Hello, World!"` smoke-test endpoint (no DB needed) and
-  `staticResources("/static", "static")` serving `resources/static` under `/static`.
+- **`Http.kt`** — `Route.configureHttp()` installs `swaggerUI(path = "openapi")` under the `/api`
+  route. With no explicit source configured, Ktor generates the OpenAPI document from the
+  application's routing tree (`ktor-server-routing-openapi`), so the docs at
+  <http://localhost:8080/api/openapi> always match the registered routes with zero maintenance;
+  generated paths include the `/api` prefix.
+- **`Routing.kt`** — `Route.configureRouting()` adds the classic `GET / → "Hello, World!"` smoke-test
+  endpoint (no DB needed) and `staticResources("/static", "static")` serving `resources/static`;
+  both are mounted under `/api` (`/api/` and `/api/static`).
 
 ### `src/test/kotlin/.../ApplicationTest.kt` — smoke test
 
 Uses `ktor-server-test-host` (`testApplication`). It overrides the config with an empty
 `MapApplicationConfig` so `application.yaml` (and therefore the full module with its PostgreSQL
 connection) is **not** loaded — the test installs only `configureRouting()` and asserts
-`GET / → 200 "Hello, World!"`. Runs as part of `./gradlew build`, no database required.
+`GET /api/ → 200 "Hello, World!"`. Runs as part of `./gradlew build`, no database required.
 
 ### `features/user/*` — the example feature slice
 
@@ -364,22 +373,39 @@ Ktor artifacts come from the Ktor version catalog (`io.ktor:ktor-version-catalog
   later via `swaggerFile` if richer descriptions are needed.)
 - **JWT config lives in `application.yaml`, not code** — with development defaults and env-var
   overrides, same pattern as the database config. The default `secret` is for local development only.
+- **All routes live under `/api`** — one top-level `route("/api")` in `Application.module()` makes the
+  public contract explicit and lets the frontend use the same prefix in development and production.
+  `ktor.deployment.rootPath` was rejected because Ktor 3.6's routing-openapi drops the leading slash
+  from generated paths; see ADR-0003.
 
 ## HTTP API
 
-| Method | Path         | Body          | Success          | Errors        |
-|--------|--------------|---------------|------------------|---------------|
-| GET    | `/`          | —             | 200 text         | —             |
-| GET    | `/static/*`  | —             | 200 file         | 404           |
-| GET    | `/openapi`   | —             | 200 Swagger UI   | —             |
-| GET    | `/users`     | —             | 200 JSON list    | —             |
-| GET    | `/users/{id}`| —             | 200 `UserResponse`| 400, 404     |
-| POST   | `/users`     | `UserRequest` | 201 `UserResponse`| 400          |
-| PUT    | `/users/{id}`| `UserRequest` | 200 `UserResponse`| 400, 404     |
-| DELETE | `/users/{id}`| —             | 204              | 400, 404      |
+All application routes live under `/api`; the prefix is registered once in `Application.module()`.
+Swagger UI is at `/api/openapi` (spec at `/api/openapi/documentation.yaml`).
 
-`UserRequest` = `{"name": "...", "email": "..."}`,
-`UserResponse` = `{"id": 1, "name": "...", "email": "..."}`.
+| Method | Path | Access | Body | Success | Errors |
+|--------|------|--------|------|---------|--------|
+| GET    | `/api/` | public | — | 200 text | — |
+| GET    | `/api/static/*` | public | — | 200 file | 404 |
+| GET    | `/api/openapi` | public | — | 200 Swagger UI | — |
+| POST   | `/api/auth` | public | `LoginRequest` | 201 `LoginResponse` | 401 |
+| GET    | `/api/auth/me` | authenticated | — | 200 `LoggedInUserResponse` | 401 |
+| PATCH  | `/api/auth/password` | authenticated | `SetPasswordRequest` | 204 | 400, 401 |
+| POST   | `/api/auth/password/{id}` | admin | — | 201 `ResetOthersPasswordResponse` | 400, 401, 403, 404 |
+| GET    | `/api/class` | poll creator, teacher, admin | — | 200 `ClassResponse[]` | 401, 403 |
+| GET    | `/api/student?classes=...` | poll creator, teacher, admin | — | 200 `StudentResponse[]` | 400, 401, 403 |
+| GET    | `/api/student/{id}` | authenticated; self or elevated role | — | 200 `StudentResponse` | 400, 401, 403, 404 |
+| POST   | `/api/student` | admin | `CreateStudentRequest` | 201 `CreateStudentResponse` | 400, 401, 403 |
+| PUT    | `/api/student/{id}` | admin | `EditStudentRequest` | 204 | 400, 401, 403, 404 |
+| DELETE | `/api/student/{id}` | admin | — | 204 | 400, 401, 403, 404 |
+| GET    | `/api/teacher?page=&pageSize=` | admin | — | 200 `Page<TeacherResponse>` | 401, 403 |
+| GET    | `/api/teacher/{id}` | authenticated; self or admin | — | 200 `TeacherResponse` | 400, 401, 403, 404 |
+| POST   | `/api/teacher` | admin | `CreateTeacherRequest` | 201 `CreateTeacherResponse` | 400, 401, 403 |
+| PUT    | `/api/teacher/{id}` | admin | `EditTeacherRequest` | 204 | 400, 401, 403, 404 |
+| DELETE | `/api/teacher/{id}` | admin | — | 204 | 400, 401, 403, 404 |
+
+DTO field names are snake_case on the wire. Request examples and role checks are exercised by the
+hurl suite in [`blackbox/`](blackbox/README.md).
 
 ## Verification (commands actually run, with results)
 
@@ -398,25 +424,17 @@ podman run --name gykas-postgres \
 ./gradlew run                                     # Responding at http://0.0.0.0:8080
 
 # plugins (all verified OK)
-curl -s localhost:8080/                                  # 200 Hello, World!
-curl -s localhost:8080/static/index.html                 # 200 <h1>Hello Ktor!</h1>
-curl -s localhost:8080/openapi                           # 200 text/html (Swagger UI)
-curl -s localhost:8080/openapi/documentation.yaml        # 200 generated OpenAPI spec of all routes
+curl -s localhost:8080/api/                              # 200 Hello, World!
+curl -s localhost:8080/api/static/index.html             # 200 <h1>Hello Ktor!</h1>
+curl -s localhost:8080/api/openapi                       # 200 text/html (Swagger UI)
+curl -s localhost:8080/api/openapi/documentation.yaml    # 200 generated spec; paths start with /api
+curl -s -o /dev/null -w '%{http_code}' localhost:8080/   # 404 — nothing is served outside /api
 
-# CRUD smoke test (all verified OK)
-curl -s -X POST localhost:8080/users -H 'Content-Type: application/json' \
-     -d '{"name":"Alice","email":"alice@example.com"}'   # 201 {"id":1,...}
-curl -s localhost:8080/users                             # 200 [ {...}, {...} ]
-curl -s localhost:8080/users/1                           # 200 {"id":1,...}
-curl -s -X PUT localhost:8080/users/1 -H 'Content-Type: application/json' \
-     -d '{"name":"Alice Updated","email":"alice2@example.com"}'  # 200 updated
-curl -s -X DELETE localhost:8080/users/1                 # 204
-curl -s localhost:8080/users/1                           # 404
-curl -s localhost:8080/users/abc                         # 400
+# API smoke test (auth/student/teacher) — blackbox hurl suite, all verified OK:
+#   ./gradlew run -Penv=test        (terminal 1)
+#   blackbox/run.sh                 (terminal 2)
+# 16 hurl files, 104 requests, 0 failures
 ```
-
-The `users` table was also inspected in PostgreSQL (`\d users`): columns `id` (serial PK),
-`name` (varchar 50), `email` (varchar 255, unique) — created automatically by `SchemaUtils.create`.
 
 ## Versions
 
