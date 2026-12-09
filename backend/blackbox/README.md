@@ -19,6 +19,8 @@ completely disconnected from the Gradle build — no hurl/psql logic lives in
   It reads the same `test.env` + repo-root `.env`, so there is one source of
   truth for the test environment. It refuses to run against any database not
   named `gykas_test`.
+- `vars.env` sets `baseUrl=http://localhost:8081/api`, matching the backend's
+  `/api` mount; the hurl files use paths relative to that API root.
 
 ## Prerequisites
 

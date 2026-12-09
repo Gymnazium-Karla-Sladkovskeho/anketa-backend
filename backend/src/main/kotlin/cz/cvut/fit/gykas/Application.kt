@@ -65,8 +65,6 @@ fun Application.module() {
     configureSerialization()
     configureStatusPages()
     configureSecurity()
-    configureRouting()
-    configureHttp()
 
     val authService: AuthService by dependencies
     val roleService: RoleService by dependencies
@@ -75,26 +73,34 @@ fun Application.module() {
     val teacherService: TeacherService by dependencies
 
     routing {
-        route("/auth") {
-            loginModule(authService, roleService)
+        // All backend endpoints live under /api; the frontend calls this prefix.
+        // Keep this as a route wrapper (not ktor.deployment.rootPath): Ktor 3.6's
+        // routing-openapi drops the leading slash from generated paths when rootPath is set.
+        route("/api") {
+            configureRouting()
+            configureHttp()
 
-            authenticate("auth") {
-                authModule(authService)
+            route("/auth") {
+                loginModule(authService, roleService)
+
+                authenticate("auth") {
+                    authModule(authService)
+                }
             }
-        }
-        route("/class") {
-            authenticate("auth") {
-                classModule(classService)
+            route("/class") {
+                authenticate("auth") {
+                    classModule(classService)
+                }
             }
-        }
-        route("/student") {
-            authenticate("auth") {
-                studentModule(studentService, authService)
+            route("/student") {
+                authenticate("auth") {
+                    studentModule(studentService, authService)
+                }
             }
-        }
-        route("/teacher") {
-            authenticate("auth") {
-                teacherModule(teacherService, authService)
+            route("/teacher") {
+                authenticate("auth") {
+                    teacherModule(teacherService, authService)
+                }
             }
         }
     }
