@@ -4,19 +4,12 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig, loadEnv } from 'vite';
 
 export default defineConfig(({ mode }) => {
-  const proxyTarget = loadEnv(mode, '.', 'API_PROXY_TARGET').API_PROXY_TARGET;
+  // The backend serves every route under /api (ADR-0003), so the dev proxy forwards paths unchanged.
+  const { API_PROXY_TARGET = 'http://localhost:8080' } = loadEnv(mode, '.', 'API_PROXY_TARGET');
   return {
-    server: proxyTarget
-      ? {
-          proxy: {
-            '/api': {
-              target: proxyTarget,
-              changeOrigin: true,
-              rewrite: (path) => path.replace(/^\/api(?=\/|$)/, '')
-            }
-          }
-        }
-      : undefined,
+    server: {
+      proxy: { '/api': { target: API_PROXY_TARGET, changeOrigin: true } }
+    },
     plugins: [
       tailwindcss(),
       sveltekit({
