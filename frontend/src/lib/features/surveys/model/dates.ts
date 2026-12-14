@@ -5,8 +5,8 @@ export function localDateTime(value: string): string {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
 }
 export function closingDate(value: string, opensAt: string): string | null {
-  const end = new Date(value),
-    start = Date.parse(opensAt);
+  const end = new Date(value);
+  const start = Date.parse(opensAt);
   if (
     !value ||
     !Number.isFinite(end.getTime()) ||

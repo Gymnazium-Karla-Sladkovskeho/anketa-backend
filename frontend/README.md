@@ -9,7 +9,7 @@ npm ci
 npm run dev
 ```
 
-Run the Kotlin backend first. Copy `.env.example` to `.env.local` and set `API_PROXY_TARGET` to the backend address (for example `http://127.0.0.1:8080`). Restart Vite after changing the environment. The frontend keeps the Bearer token in memory and requires a new sign-in on refresh.
+Run the Kotlin backend first. The Vite proxy forwards `/api` to `http://localhost:8080` by default; to use another address, copy `.env.example` to `.env.local` and set `API_PROXY_TARGET`. Restart Vite after changing the environment. The frontend keeps the Bearer token in memory and requires a new sign-in on refresh.
 
 ## Current functionality
 
@@ -48,17 +48,16 @@ src/
 │   └── (admin)/              # /admin/...
 └── lib/
     ├── features/             # auth, surveys, survey-editor, survey-filling,
-    │                         # templates, results, users, admin, student-groups
+    │                         # templates, users, admin, student-groups
     ├── core/                 # api, constants, i18n, styles, ui, utils
     └── assets/               # SVG branding, favicon and login background
 
-docs/api/                     # Swagger snapshot and contract notes
-scripts/real-api.test.mjs     # HTTP client contract checks
+docs/api/                     # API contract notes and sources of truth
 ```
 
-Dependency direction: `routes → features → core`. Routes compose features and handle routing, loading and role layouts. Feature consumers import through the feature's `index.ts`; feature implementation details remain private. Reusable UI belongs in `core/ui`, including `Button`, `Brand` and `DashboardShell`. Feature folders contain `api/`, `components/` and `model/` only as needed.
+Dependency direction: `routes → features → core`. Routes compose features and handle routing, loading and role layouts. Feature consumers import through the feature's `index.ts`; feature implementation details remain private. Reusable UI belongs in `core/ui`, including `Button`, `Notice`, `ConfirmBox`, `PageHeader`, `Brand` and `DashboardShell`. Feature folders contain `api/`, `components/` and `model/` only as needed.
 
-User-facing interface text uses `t('key')` from `core/i18n`, with entries in both Czech and English. Styles use Tailwind and component CSS; SCSS is not used.
+User-facing interface text uses `t('key')` from `core/i18n`, with entries in both Czech and English. Styling uses Tailwind utility classes only; components have no `<style>` blocks. Colours live as theme tokens in `core/styles/app.css` (`bg-surface`, `text-panel-fg`, `bg-action`, …) and switch between light and dark through the `dark` class; the shared `field` utility styles inputs and selects.
 
 ## Roles and routes
 
@@ -83,19 +82,19 @@ Frontend role guards control navigation. The backend must independently enforce 
 
 ## API and verification
 
-The frontend uses the Kotlin API. The Vite development proxy strips `/api` and forwards the request to `API_PROXY_TARGET`. For deployment, configure the same prefix at the reverse proxy or set `VITE_API_URL` to the backend URL and configure CORS for the frontend origin and `Authorization` header.
+The frontend uses the Kotlin API. The backend serves every route under `/api` (ADR-0003), so the Vite development proxy forwards `/api/...` unchanged. For deployment, forward `/api` unchanged at the reverse proxy or set `VITE_API_URL` to the backend URL and configure CORS for the frontend origin and `Authorization` header.
 
 ```sh
 npm run check
-npm run test:api
+npm run lint
 npm run build
 ```
 
-`test:api` verifies the HTTP client with controlled responses. See [API notes](docs/api/README.md) for backend coverage and limitations.
+Verify API changes against a running Kotlin backend. See [API notes](docs/api/README.md) for backend coverage and limitations.
 
 ## Workspace design
 
-Teacher and administrator pages share workspace action styles (primary, secondary, text and destructive), readable form labels, keyboard focus indicators and distinct success/error notices. Branding and the login presentation retain their existing typography; working pages use consistent sans-serif headings. These styles are scoped to the workspace wrapper and do not restyle the student survey form.
+Teacher and administrator pages share the `Button` variants (primary, secondary, text and danger), readable form labels, keyboard focus indicators and `Notice` success/error messages. Branding and the login presentation retain their existing typography; working pages use consistent sans-serif headings.
 
 Administrator navigation separates personal work from school management. At mobile widths it collapses behind a button showing the active section, supports Escape and closes on navigation. Creating/editing a user or opening a confirmation brings the editor into view; at narrow widths it appears above the user list. The user directory shows 15 filtered records per page. Survey question previews and student-group editors also appear above their lists on mobile. Teacher surveys and personal/global templates support accent-insensitive name search. Survey columns still grow with content and retain page scrolling, with a smaller empty minimum height.
 

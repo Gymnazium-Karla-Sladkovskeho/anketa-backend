@@ -1,15 +1,27 @@
 <script lang="ts">
-  import SurveyLoadError from '$lib/core/ui/SurveyLoadError.svelte';
   import { onMount } from 'svelte';
-  import { t } from '$lib/core/i18n/index.svelte';
   import type { PollSummary } from '$lib/core/api/contracts';
+  import { t } from '$lib/core/i18n/index.svelte';
+  import { LoadError } from '$lib/core/ui';
 
   let { polls, failure = null }: { polls: PollSummary[]; failure?: number | null } = $props();
+
   let now = $state(Date.now());
-  const active = $derived(
-    polls.filter((poll) => Date.parse(poll.from) <= now && Date.parse(poll.to) > now)
-  );
-  const closed = $derived(polls.filter((poll) => Date.parse(poll.to) <= now));
+  const sections = $derived([
+    {
+      kind: 'active',
+      title: t('surveys.active'),
+      empty: t('surveys.activeEmpty'),
+      items: polls.filter((poll) => Date.parse(poll.from) <= now && Date.parse(poll.to) > now)
+    },
+    {
+      kind: 'completed',
+      title: t('surveys.completed'),
+      empty: t('surveys.completedEmpty'),
+      items: polls.filter((poll) => Date.parse(poll.to) <= now)
+    }
+  ]);
+
   onMount(() => {
     const timer = setInterval(() => (now = Date.now()), 30_000);
     return () => clearInterval(timer);
@@ -18,188 +30,66 @@
 
 <svelte:head><title>{t('surveys.heading')} · Anketa GYKAS</title></svelte:head>
 
-<main>
+<main class="mt-6 sm:mt-5">
   <h1 class="sr-only">{t('surveys.heading')}</h1>
+
   {#if failure !== null}
-    <SurveyLoadError status={failure} />
+    <LoadError status={failure} />
   {:else}
-    <div class="survey-columns">
-      {#each ['active', 'completed'] as kind}
-        {@const items = kind === 'active' ? active : closed}
-        <details class="survey-section" open>
-          <summary>
-            <h2>{t(kind === 'active' ? 'surveys.active' : 'surveys.completed')}</h2>
-            <svg
-              class="chevron"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              aria-hidden="true"
+    <div class="grid gap-6 sm:grid-cols-2 sm:rounded-xl sm:bg-surface sm:p-5">
+      {#each sections as section (section.kind)}
+        <!-- Sections can collapse on mobile; on desktop the chevron appears on hover only. -->
+        <!-- The heading sits outside <summary>: a summary is a button, which hides headings
+             inside it from screen-reader heading navigation. -->
+        <section aria-labelledby={`section-${section.kind}`}>
+          <h2 id={`section-${section.kind}`} class="sr-only">{section.title}</h2>
+          <details class="group" open>
+            <summary
+              class="flex list-none items-center justify-between gap-2 rounded border border-control bg-white px-2 py-1.5 text-ink sm:mx-1.5 sm:mb-2.5 sm:border-0 sm:bg-transparent sm:p-0 sm:text-inherit [&::-webkit-details-marker]:hidden"
             >
-              <path d="m4 6 4 4 4-4" />
-            </svg>
-          </summary>
-          <div
-            class="empty-panel"
-            class:has-items={items.length > 0}
-            class:completed={kind === 'completed'}
-          >
-            {#each items as poll (poll.id)}
-              <div class="survey-row">
-                <span>{poll.name}</span>
-                {#if kind === 'active'}<a href={`/fill/${poll.id}`}>
-                    {t('surveys.fill')} <span aria-hidden="true">→</span>
-                  </a>{/if}
-              </div>
-            {:else}
-              <p>
-                {t(kind === 'active' ? 'surveys.activeEmpty' : 'surveys.completedEmpty')}
-              </p>
-            {/each}
-          </div>
-        </details>
+              <span class="text-[0.8rem] font-semibold sm:text-base sm:uppercase">
+                {section.title}
+              </span>
+              <svg
+                class="size-4 shrink-0 transition-transform group-open:rotate-180 sm:opacity-0 sm:group-hover:opacity-100"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                aria-hidden="true"
+              >
+                <path d="m4 6 4 4 4-4" />
+              </svg>
+            </summary>
+
+            <div
+              class={[
+                'flex min-h-32 flex-col rounded-b-md bg-panel p-5 text-panel-fg sm:min-h-[clamp(300px,52svh,520px)] sm:rounded-xl sm:border sm:p-6',
+                section.kind === 'completed' ? 'sm:border-completed' : 'sm:border-transparent',
+                section.items.length > 0 ? 'gap-3' : 'items-center justify-center text-center'
+              ]}
+            >
+              {#each section.items as poll (poll.id)}
+                <div
+                  class="flex items-center justify-between gap-4 rounded-xl border border-line bg-row px-3 py-2.5 text-sm"
+                >
+                  <span class="wrap-anywhere">{poll.name}</span>
+                  {#if section.kind === 'active'}
+                    <a
+                      class="shrink-0 rounded-lg bg-panel px-2.5 py-1.5 text-xs font-semibold hover:underline hover:underline-offset-3"
+                      href={`/fill/${poll.id}`}
+                    >
+                      {t('surveys.fill')} <span aria-hidden="true">→</span>
+                    </a>
+                  {/if}
+                </div>
+              {:else}
+                <p class="max-w-68 text-[0.8rem] leading-normal sm:text-sm">{section.empty}</p>
+              {/each}
+            </div>
+          </details>
+        </section>
       {/each}
     </div>
   {/if}
 </main>
-
-<style>
-  main {
-    margin-top: 1.25rem;
-  }
-  .survey-columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 1.5rem;
-    padding: 1.25rem;
-    background: var(--surface);
-    border-radius: 0.75rem;
-  }
-  summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    list-style: none;
-    cursor: pointer;
-    margin: 0 0.4rem 0.65rem;
-  }
-  summary::-webkit-details-marker {
-    display: none;
-  }
-  h2 {
-    font-size: 1rem;
-    text-transform: uppercase;
-    font-weight: 600;
-    line-height: 1.4;
-  }
-  .chevron {
-    width: 1rem;
-    height: 1rem;
-    flex-shrink: 0;
-    transition: transform 0.15s;
-  }
-  details[open] .chevron {
-    transform: rotate(180deg);
-  }
-  .empty-panel {
-    min-height: clamp(300px, 52svh, 520px);
-    background: var(--panel);
-    color: var(--panel-text);
-    border: 1px solid transparent;
-    border-radius: 0.65rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 1.5rem;
-  }
-  .has-items {
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
-    gap: 0.75rem;
-    text-align: left;
-  }
-  .survey-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    background: var(--row);
-    border: 1px solid var(--row-border);
-    border-radius: 0.65rem;
-    padding: 0.65rem 0.8rem;
-    font-size: 0.875rem;
-  }
-  .survey-row > span {
-    overflow-wrap: anywhere;
-  }
-  .survey-row a {
-    flex-shrink: 0;
-    font-weight: 600;
-    padding: 0.35rem 0.6rem;
-    border-radius: 0.5rem;
-    background: var(--panel);
-    text-decoration: none;
-    font-size: 0.75rem;
-  }
-  .survey-row a:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-  .completed {
-    border-color: var(--completed-border);
-  }
-  .empty-panel p {
-    max-width: 17rem;
-    font-size: 0.875rem;
-    line-height: 1.5;
-  }
-  @media (min-width: 701px) {
-    .chevron {
-      opacity: 0;
-    }
-    summary:hover .chevron,
-    summary:focus-visible .chevron {
-      opacity: 1;
-    }
-  }
-  @media (max-width: 700px) {
-    main {
-      margin-top: 1.5rem;
-      padding: 0 0.75rem 1.5rem;
-    }
-    .survey-columns {
-      grid-template-columns: 1fr;
-      gap: 1.5rem;
-      padding: 0;
-      background: transparent;
-    }
-    summary {
-      margin: 0;
-      background: #fff;
-      color: #294350;
-      border: 1px solid #94a7b0;
-      border-radius: 0.25rem;
-      padding: 0.35rem 0.5rem;
-    }
-    h2 {
-      font-size: 0.8rem;
-      text-transform: none;
-    }
-    .empty-panel {
-      min-height: 130px;
-      border: 0;
-      border-radius: 0 0 0.35rem 0.35rem;
-      padding: 1.25rem;
-    }
-    .completed {
-      min-height: 150px;
-    }
-    .empty-panel p {
-      font-size: 0.8rem;
-    }
-  }
-</style>

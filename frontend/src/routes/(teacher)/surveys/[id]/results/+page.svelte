@@ -1,47 +1,31 @@
 <script lang="ts">
   import { t } from '$lib/core/i18n/index.svelte';
+  import { Notice } from '$lib/core/ui';
   import { PdfDownload } from '$lib/features/surveys';
+
   let { data } = $props();
+  const closed = $derived(data.poll !== null && Date.parse(data.poll.to) <= Date.now());
 </script>
 
 <svelte:head><title>{t('teacher.results')} · Anketa GYKAS</title></svelte:head>
-<main>
-  <a href="/surveys">← {t('filling.back')}</a>
-  {#if data.poll}<section>
-      <h1>{data.poll.name}</h1>
-      <p>{t('pdf.resultsPending')}</p>
-      {#if Date.parse(data.poll.to) <= Date.now()}{#key data.poll.id}<PdfDownload
-            id={data.poll.id}
-            name={data.poll.name}
-          />{/key}{:else}<p>{t('pdf.ownerOnly')}</p>{/if}
-    </section>
-  {:else}<p role="alert">{t('filling.loadFailed')}</p>{/if}
-</main>
 
-<style>
-  main {
-    max-width: 850px;
-    margin: 1.5rem auto;
-    padding: 0 0.75rem;
-  }
-  a {
-    font-size: 0.85rem;
-  }
-  section {
-    margin-top: 1rem;
-    padding: 1.5rem;
-    background: var(--surface);
-    border-radius: 0.85rem;
-  }
-  h1 {
-    font:
-      1.8rem/1.3 Georgia,
-      serif;
-    overflow-wrap: anywhere;
-    margin-bottom: 1rem;
-  }
-  p {
-    font-size: 0.85rem;
-    line-height: 1.7;
-  }
-</style>
+<main class="mx-auto my-6 max-w-212">
+  <a class="inline-flex min-h-11 items-center text-sm hover:underline" href="/surveys">
+    ← {t('filling.back')}
+  </a>
+  {#if data.poll}
+    <section class="mt-4 rounded-2xl bg-surface p-6 text-sm leading-relaxed">
+      <h1 class="mb-4 font-serif text-[1.8rem] leading-snug wrap-anywhere">{data.poll.name}</h1>
+      <p>{t('pdf.resultsPending')}</p>
+      {#if closed}
+        {#key data.poll.id}
+          <PdfDownload id={data.poll.id} name={data.poll.name} />
+        {/key}
+      {:else}
+        <p class="mt-3">{t('pdf.ownerOnly')}</p>
+      {/if}
+    </section>
+  {:else}
+    <Notice tone="error">{t('filling.loadFailed')}</Notice>
+  {/if}
+</main>

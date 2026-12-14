@@ -1,21 +1,26 @@
 <script lang="ts">
+  import { t } from '$lib/core/i18n/index.svelte';
+  import { Notice } from '$lib/core/ui';
   import { DocumentEditor } from '$lib/features/survey-editor';
   import { templatesApi } from '$lib/features/templates';
-  import { t } from '$lib/core/i18n/index.svelte';
+
   let { data } = $props();
 </script>
 
 {#if data.template}
-  {#key data.template.id}
+  {@const id = data.template.id}
+  {#key id}
     <DocumentEditor
       mode="template"
       initial={data.template}
-      onsave={(document) => templatesApi.update(data.template!.id, document)}
+      onsave={(document) => templatesApi.update(id, document)}
     />
   {/key}
 {:else}
-  <div class="m-6 rounded-xl bg-[var(--surface)] p-6">
-    <p role="alert">{t('editor.templateLoadFailed')}</p>
-    <a class="mt-4 inline-block underline" href="/templates">← {t('editor.backTemplates')}</a>
-  </div>
+  <main class="my-6">
+    <Notice tone="error">{t('editor.templateLoadFailed')}</Notice>
+    <a class="inline-flex min-h-11 items-center underline" href="/templates">
+      ← {t('editor.backTemplates')}
+    </a>
+  </main>
 {/if}

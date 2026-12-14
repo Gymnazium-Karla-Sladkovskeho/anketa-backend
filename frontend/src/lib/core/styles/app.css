@@ -1,40 +1,114 @@
 @import 'tailwindcss' source('../../../');
 
-:root {
-  font-family: Arial, Helvetica, sans-serif;
-  color: #294350;
-  background: #fff;
-  --ink: #294350;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+/* Dark mode follows the theme toggle in DashboardShell, which sets the `dark` class. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: Arial, Helvetica, sans-serif;
+  --font-serif: Georgia, serif;
+
+  --color-ink: #294350;
+  --color-ink-muted: #526570;
+  --color-brand: #355e76;
+  --color-focus: #79a9a0;
+  --color-field-border: #97aab4;
+
+  /* Fixed colours that do not follow the dark theme: sign-in, password and student pages. */
+  --color-paper: #fafbf9;
+  --color-ink-soft: #627680;
+  --color-on-ink: #c5d2d7;
+  --color-control: #8297a2;
+  --color-control-focus: #6b9696;
+  --color-error: #a12f39;
+  --color-accent: #537e76;
+  --color-submit: #208530;
 }
 
-body {
-  margin: 0;
-  min-width: 0;
+/* Workspace palette: light by default, swapped inside `.dark`. */
+@layer base {
+  :root {
+    --page: #f2eedf;
+    --surface: #fffef5;
+    --panel: #e4ece6;
+    --row: #f6faf6;
+    --line: #d0ddd3;
+    --fg: #494f50;
+    --panel-fg: #344d43;
+    --toolbar: #e8e7dd;
+    --completed: transparent;
+    --action: #355e76;
+    --action-fg: #fff;
+    --danger: #fce9eb;
+    --danger-fg: #8c2435;
+    --danger-line: #c97582;
+    --success: #e0f1e7;
+    --success-fg: #225c43;
+
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  .dark {
+    --page: #294350;
+    --surface: #3b5969;
+    --panel: #304c5b;
+    --row: #3d5e6e;
+    --line: #527281;
+    --fg: #f3f5f6;
+    --panel-fg: #f0f5f5;
+    --toolbar: #294350;
+    --completed: #26b3ad;
+    --action: #a7ddd0;
+    --action-fg: #18392f;
+    --danger: #632f3b;
+    --danger-fg: #ffe3e8;
+    --danger-line: #c77c8a;
+    --success: #264d43;
+    --success-fg: #d7f6e8;
+  }
+
+  button:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: #cce0dc;
+    color: #203946;
+  }
 }
-button,
-a,
-input,
-select {
-  -webkit-tap-highlight-color: transparent;
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-panel: var(--panel);
+  --color-row: var(--row);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-panel-fg: var(--panel-fg);
+  --color-toolbar: var(--toolbar);
+  --color-completed: var(--completed);
+  --color-action: var(--action);
+  --color-action-fg: var(--action-fg);
+  --color-danger: var(--danger);
+  --color-danger-fg: var(--danger-fg);
+  --color-danger-line: var(--danger-line);
+  --color-success: var(--success);
+  --color-success-fg: var(--success-fg);
 }
-button:not(:disabled),
-select {
-  cursor: pointer;
-}
-button,
-input,
-select {
-  font: inherit;
-}
-button,
-a,
-input,
-select {
-  outline-offset: 4px;
-}
-::selection {
-  background: #cce0dc;
-  color: #203946;
+
+/* Text inputs, textareas and selects share one look. */
+@utility field {
+  @apply block min-h-11 w-full rounded-lg border border-field-border bg-white px-3 py-2.5 text-ink;
+  /* :read-only also matches every <select>, so limit it to text fields. */
+  @apply disabled:bg-[#eaf0ed] [&:is(input,textarea):read-only]:bg-[#eaf0ed];
+  @apply aria-invalid:border-danger-line aria-invalid:outline-2 aria-invalid:outline-danger-line;
 }

@@ -1,98 +1,98 @@
 <script lang="ts">
+  import { statusOf } from '$lib/core/api';
   import { onMount } from 'svelte';
-  import { t } from '$lib/core/i18n/index.svelte';
-  import { templatesApi } from '$lib/features/templates';
   import type { TemplateSummary } from '$lib/core/api/contracts';
-  let query = $state('');
-  const normalize = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  import { t } from '$lib/core/i18n/index.svelte';
+  import { Button, ConfirmBox, LoadError, Notice, PageHeader, SearchField } from '$lib/core/ui';
+  import { matchesSearch } from '$lib/core/utils';
+  import { templatesApi } from '$lib/features/templates';
+
   let templates = $state<TemplateSummary[]>([]);
-  const visibleTemplates = $derived(
-    templates.filter((template) => normalize(template.name).includes(normalize(query)))
-  );
-  let loading = $state(true),
-    failed = $state(false),
-    busy = $state(false),
-    error = $state(false);
+  let query = $state('');
+  let loading = $state(true);
+  let loadFailure = $state<number | null>(null);
+  let deleting = $state(false);
+  let deleteFailed = $state(false);
   let confirming = $state<number | null>(null);
+
+  const visible = $derived(templates.filter((template) => matchesSearch(template.name, query)));
+
   async function load() {
     loading = true;
-    failed = false;
+    loadFailure = null;
     try {
       templates = await templatesApi.listGlobal();
-    } catch {
-      failed = true;
+    } catch (error) {
+      loadFailure = statusOf(error);
     } finally {
       loading = false;
     }
   }
+
+  // Admin screens load in onMount, not +page.ts: paging, filters and retries reload in place.
   onMount(load);
+
   async function remove(id: number) {
-    if (busy) return;
-    busy = true;
-    error = false;
+    if (deleting) return;
+    deleting = true;
+    deleteFailed = false;
     try {
       await templatesApi.remove(id, true);
       templates = templates.filter((item) => item.id !== id);
       confirming = null;
     } catch {
-      error = true;
+      deleteFailed = true;
     } finally {
-      busy = false;
+      deleting = false;
     }
   }
 </script>
 
 <svelte:head><title>{t('templates.global')} · Anketa GYKAS</title></svelte:head>
-<main class="admin-page">
-  <h1>{t('templates.global')}</h1>
-  <p class="hint">{t('admin.globalHint')}</p>
-  <div class="toolbar">
-    <a class="button primary ui-action ui-action--primary" href="/admin/templates/create">
-      ＋ {t('editor.newTemplate')}
-    </a>
-  </div>
-  {#if error}<p class="feedback" role="alert">{t('templates.deleteFailed')}</p>{/if}
-  <label>{t('ui.searchTemplates')}<input type="search" bind:value={query} /></label>
-  <section class="panel" aria-busy={loading}>
-    {#if loading}<p role="status">{t('admin.busy')}</p>
-    {:else if failed}<p role="alert">{t('admin.loadFailed')}</p>
-      <button class="ui-action ui-action--secondary" onclick={load}>
-        {t('admin.retry')}
-      </button>
-    {:else}{#each visibleTemplates as template (template.id)}<article class="item">
-          <h3>{template.name}</h3>
-          <div class="actions">
-            <a
-              class="button ui-action ui-action--secondary"
-              href={`/admin/templates/${template.id}/edit`}
-            >
-              {t('admin.edit')}
-            </a><button
-              class="ui-action ui-action--danger"
-              disabled={busy}
-              onclick={() => (confirming = template.id)}
-            >
-              {t('admin.delete')}
-            </button>
-          </div>
-          {#if confirming === template.id}<p>{t('templates.deleteConfirm')}</p>
-            <div class="actions">
-              <button
-                disabled={busy}
-                class="danger ui-action ui-action--danger"
-                onclick={() => remove(template.id)}
+
+<main class="my-6">
+  <PageHeader title={t('templates.global')} hint={t('admin.globalHint')}>
+    {#snippet actions()}
+      <Button variant="primary" href="/admin/templates/create">＋ {t('editor.newTemplate')}</Button>
+    {/snippet}
+  </PageHeader>
+
+  {#if deleteFailed}<Notice tone="error" focus>{t('templates.deleteFailed')}</Notice>{/if}
+  <SearchField class="mb-4" label={t('ui.searchTemplates')} bind:value={query} />
+
+  <section class="rounded-2xl bg-surface p-4 sm:p-5" aria-busy={loading}>
+    {#if loading}
+      <p role="status">{t('admin.busy')}</p>
+    {:else if loadFailure !== null}
+      <LoadError status={loadFailure} onretry={load} />
+    {:else}
+      <div class="flex flex-col gap-3">
+        {#each visible as template (template.id)}
+          <article class="rounded-xl border border-line bg-panel p-4 text-panel-fg">
+            <h3 class="font-semibold wrap-anywhere">{template.name}</h3>
+            <div class="mt-3 flex flex-wrap gap-2.5">
+              <Button href={`/admin/templates/${template.id}/edit`}>{t('admin.edit')}</Button>
+              <Button
+                variant="danger"
+                disabled={deleting}
+                onclick={() => (confirming = template.id)}
               >
-                {t('admin.confirm')}
-              </button><button
-                class="ui-action ui-action--secondary"
-                disabled={busy}
-                onclick={() => (confirming = null)}
-              >
-                {t('admin.cancel')}
-              </button>
-            </div>{/if}
-        </article>{:else}<p class="empty">
-          {t(query ? 'admin.empty' : 'templates.empty')}
-        </p>{/each}{/if}
+                {t('admin.delete')}
+              </Button>
+            </div>
+            {#if confirming === template.id}
+              <ConfirmBox
+                message={t('templates.deleteConfirm')}
+                busy={deleting}
+                onconfirm={() => remove(template.id)}
+                oncancel={() => (confirming = null)}
+              />
+            {/if}
+          </article>
+        {:else}
+          <p class="py-8 text-center text-sm">{t(query ? 'admin.empty' : 'templates.empty')}</p>
+        {/each}
+      </div>
+    {/if}
   </section>
 </main>
