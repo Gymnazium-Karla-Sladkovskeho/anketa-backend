@@ -8,13 +8,20 @@ export type DraftQuestion = {
   locked: boolean;
 };
 
+let lastKey = 0;
+
+/** Stable key for {#each}. crypto.randomUUID() is missing on plain http (e.g. a phone on the LAN). */
+export function newKey(): string {
+  return `q${++lastKey}`;
+}
+
 export function draftQuestion(question?: Question, locked = false): DraftQuestion {
   const choices = question?.type === 'CLOSE' ? question.choices : [{ name: '' }, { name: '' }];
   return {
-    key: crypto.randomUUID(),
+    key: newKey(),
     type: question?.type ?? 'OPEN',
     name: question?.name ?? '',
-    choices: choices.map((choice) => ({ key: crypto.randomUUID(), name: choice.name })),
+    choices: choices.map((choice) => ({ key: newKey(), name: choice.name })),
     locked
   };
 }

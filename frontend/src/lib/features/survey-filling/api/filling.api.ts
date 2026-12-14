@@ -1,23 +1,18 @@
-import { api } from '$lib/core/api';
-import type { Poll, PollPage, PollSummary } from '$lib/core/api/contracts';
+import type { PollSummary } from '$lib/core/api/contracts';
+import { surveysApi } from '$lib/features/surveys';
 import type { FillingSurvey } from '../model/types';
 
+/** All surveys assigned to the signed-in student, across every API page. */
 export async function getAssignedSurveys(): Promise<PollSummary[]> {
   const polls: PollSummary[] = [];
-  let page = 1;
-  let totalPages = 1;
-  do {
-    const result = await api<PollPage>(`/poll/respondent?page=${page}&pageSize=25`);
+  for (let page = 1; ; page++) {
+    const result = await surveysApi.assigned(page);
     polls.push(...result.payload);
-    totalPages = result.totalPages;
-    page++;
-  } while (page <= totalPages);
-  return polls;
+    if (page >= result.total_pages) return polls;
+  }
 }
 
-export async function getFillingSurvey(id: string): Promise<FillingSurvey> {
-  if (!/^\d+$/.test(id) || !Number.isSafeInteger(Number(id)) || Number(id) < 1)
-    throw new Error('Invalid poll ID');
-  const poll = await api<Poll>(`/poll/${id}`);
+export async function getFillingSurvey(id: number): Promise<FillingSurvey> {
+  const poll = await surveysApi.get(id);
   return { id: poll.id, name: poll.name, questions: poll.questions ?? [] };
 }

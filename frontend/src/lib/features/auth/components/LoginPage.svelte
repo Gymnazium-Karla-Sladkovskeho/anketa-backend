@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { ApiError } from '$lib/core/api';
+  import { tick } from 'svelte';
   import { goto } from '$app/navigation';
   import schoolPattern from '$lib/assets/school-pattern.svg';
-  import { Brand, Button } from '$lib/core/ui';
+  import { ApiError } from '$lib/core/api';
   import { i18n, t } from '$lib/core/i18n/index.svelte';
+  import { Brand, Button } from '$lib/core/ui';
   import { login as loginRequest } from '../api/auth.api';
-  import { session } from '../model/session.svelte';
   import { homeFor } from '../model/routes';
+  import { session } from '../model/session.svelte';
 
   let login = $state('');
   let password = $state('');
@@ -24,231 +25,92 @@
     try {
       const user = await loginRequest({ login: login.trim(), password });
       session.user = user;
-      await goto(
-        user.role === 'student' && user.mustChangePassword ? '/change-password' : homeFor(user.role)
-      );
+      await goto(user.mustChangePassword ? '/change-password' : homeFor(user.role));
     } catch (error) {
       status = 'error';
-      errorText = t(
-        error instanceof ApiError && error.status === 401 ? 'login.failed' : 'login.unavailable'
-      );
+      const wrongCredentials = error instanceof ApiError && error.status === 401;
+      errorText = t(wrongCredentials ? 'login.failed' : 'login.unavailable');
+      // The disabled fieldset dropped focus; put it back where the user retries.
+      await tick();
+      document.getElementById('password')?.focus();
     }
   }
+
+  const label = 'mt-5 mb-2 block text-xs font-semibold';
+  const input =
+    'h-11 w-full rounded-md border border-control bg-white px-3 py-2.5 text-ink focus:border-transparent focus:outline-2 focus:outline-control-focus';
 </script>
 
 <svelte:head><title>{t('login.submit')} · Anketa GYKAS</title></svelte:head>
 
-<main class="login-layout" style:--school-pattern={`url("${schoolPattern}")`}>
-  <section class="identity" aria-label={t('brand.school')}>
-    <span class="school-name">{t('brand.school')}</span>
-    <div class="identity-center">
-      <Brand subtitleBelow />
-    </div>
-    <p class="identity-footer">{t('brand.description')}</p>
+<main class="min-h-svh sm:grid sm:grid-cols-[56%_44%]">
+  <!-- Branding column, shown on wide screens only. -->
+  <section
+    class="relative isolate hidden flex-col justify-between overflow-hidden bg-ink px-12 py-10 text-white sm:flex"
+    aria-label={t('brand.school')}
+  >
+    <div
+      class="pointer-events-none absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_at_center,transparent_12%,#000_78%)] bg-size-[740px_auto] bg-center opacity-20"
+      style:background-image={`url("${schoolPattern}")`}
+    ></div>
+    <div
+      class="pointer-events-none absolute inset-0 -z-10 bg-linear-to-b from-ink/60 via-transparent via-18% to-ink/60"
+    ></div>
+    <span class="text-xs tracking-wide text-on-ink">{t('brand.school')}</span>
+    <div class="self-center py-20"><Brand size="hero" /></div>
+    <p class="text-xs tracking-wide text-on-ink">{t('brand.description')}</p>
   </section>
-  <section class="form-panel">
+
+  <section
+    class="relative flex min-h-svh items-center justify-center px-6 py-24 sm:min-h-0 sm:px-10"
+  >
     <button
-      class="language"
+      class="absolute top-5 right-5 flex gap-2.5 p-2 text-xs font-semibold sm:top-8 sm:right-10"
       aria-label={t('nav.language')}
       onclick={() => (i18n.locale = i18n.locale === 'cs' ? 'en' : 'cs')}
     >
       {i18n.locale === 'cs' ? 'EN' : 'CS'} <span aria-hidden="true">↗</span>
     </button>
-    <div class="login-content">
-      <div class="mobile-brand"><Brand /></div>
-      <h1>{t('login.heading')}</h1>
-      <p class="intro">{t('login.description')}</p>
+
+    <div class="w-full max-w-80">
+      <div class="mb-12 sm:hidden"><Brand /></div>
+      <h1 class="mb-3 font-serif text-[1.65rem] leading-tight sm:text-[2rem]">
+        {t('login.heading')}
+      </h1>
+      <p class="mb-9 text-sm text-ink-muted">{t('login.description')}</p>
+
       <form onsubmit={handleSubmit} aria-busy={status === 'loading'}>
-        <fieldset disabled={status === 'loading'}>
-          <label for="login">{t('login.login')}</label>
+        <fieldset class="min-w-0" disabled={status === 'loading'}>
+          <label class={label} for="login">{t('login.login')}</label>
           <input
             id="login"
+            class={input}
             type="text"
             autocomplete="username"
             bind:value={login}
             aria-describedby={status === 'error' ? 'login-error' : undefined}
           />
-          <label for="password">{t('login.password')}</label>
+          <label class={label} for="password">{t('login.password')}</label>
           <input
             id="password"
+            class={input}
             type="password"
             autocomplete="current-password"
             bind:value={password}
             aria-describedby={status === 'error' ? 'login-error' : undefined}
           />
-          <p id="login-error" class="error" role="alert">
+          <p id="login-error" class="my-2.5 min-h-6 text-xs text-error" role="alert">
             {status === 'error' ? errorText : ''}
           </p>
-          <Button type="submit" class="w-full" disabled={status === 'loading'}>
+          <Button variant="ink" type="submit" class="w-full" disabled={status === 'loading'}>
             {status === 'loading' ? t('login.loading') : t('login.submit')}
             <span aria-hidden="true">→</span>
           </Button>
         </fieldset>
       </form>
-      <p class="help">{t('login.help')}</p>
+      <p class="mt-5 text-xs leading-relaxed text-ink-muted">{t('login.help')}</p>
     </div>
-    <p class="mobile-school">{t('brand.school')}</p>
+
+    <p class="absolute bottom-6 text-[0.65rem] text-ink-muted sm:hidden">{t('brand.school')}</p>
   </section>
 </main>
-
-<style>
-  .login-layout {
-    min-height: 100svh;
-    display: grid;
-    grid-template-columns: 56% 44%;
-  }
-  .identity {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    background: var(--ink);
-    color: #fff;
-    padding: 2.5rem 3rem;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-  .identity::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background-image: var(--school-pattern);
-    background-size: 740px auto;
-    background-position: center;
-    opacity: 0.2;
-    pointer-events: none;
-    mask-image: radial-gradient(ellipse at 50% 50%, transparent 12%, #000 78%);
-  }
-  .identity::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: linear-gradient(180deg, #29435099, transparent 18%, transparent 82%, #29435099);
-  }
-  .school-name,
-  .identity-footer {
-    font-size: 0.75rem;
-    letter-spacing: 0.04em;
-    color: #c5d2d7;
-  }
-  .identity-center {
-    align-self: center;
-    padding: 5rem 0;
-  }
-  .identity-center :global(.brand-name) {
-    font-size: clamp(4rem, 7vw, 7rem);
-  }
-  .identity-center :global(.brand-caption) {
-    font-size: 1.8rem;
-  }
-  .identity-center :global(.bell) {
-    width: 4.6rem;
-    height: 5.5rem;
-  }
-  .form-panel {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 6rem 2.5rem;
-  }
-  .language {
-    position: absolute;
-    top: 2rem;
-    right: 2.5rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    display: flex;
-    gap: 0.6rem;
-    padding: 0.5rem;
-  }
-  .login-content {
-    width: 100%;
-    max-width: 20rem;
-  }
-  h1 {
-    font:
-      2rem/1.2 Georgia,
-      serif;
-    margin: 0 0 0.7rem;
-  }
-  .intro {
-    color: #526570;
-    font-size: 0.875rem;
-    margin-bottom: 2.2rem;
-  }
-  fieldset {
-    border: 0;
-    padding: 0;
-    margin: 0;
-    min-width: 0;
-  }
-  label {
-    display: block;
-    font-size: 0.75rem;
-    font-weight: 600;
-    margin: 1.2rem 0 0.5rem;
-  }
-  input {
-    width: 100%;
-    height: 2.8rem;
-    border: 1px solid #818f99;
-    border-radius: 0.35rem;
-    padding: 0.6rem 0.8rem;
-    background: #fff;
-    color: var(--ink);
-  }
-  input:focus {
-    outline: 2px solid #6b9696;
-    border-color: transparent;
-  }
-  .error {
-    min-height: 1.5rem;
-    margin: 0.6rem 0;
-    font-size: 0.75rem;
-    color: #a12f39;
-  }
-  .help {
-    margin: 1.2rem 0 0;
-    font-size: 0.75rem;
-    line-height: 1.7;
-    color: #526570;
-  }
-  .mobile-brand,
-  .mobile-school {
-    display: none;
-  }
-  @media (max-width: 700px) {
-    .login-layout {
-      display: block;
-    }
-    .identity {
-      display: none;
-    }
-    .form-panel {
-      min-height: 100svh;
-      padding: 6rem 1.5rem;
-    }
-    .language {
-      top: 1.3rem;
-      right: 1.3rem;
-    }
-    .mobile-brand {
-      display: block;
-      margin-bottom: 3rem;
-    }
-    h1 {
-      font-size: 1.65rem;
-    }
-    .mobile-school {
-      display: block;
-      position: absolute;
-      bottom: 1.5rem;
-      font-size: 0.65rem;
-      color: #526570;
-    }
-  }
-</style>

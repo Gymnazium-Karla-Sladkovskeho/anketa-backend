@@ -1,3 +1,4 @@
+import { statusOf } from '$lib/core/api';
 import { groupsApi } from '$lib/features/student-groups';
 import { usersApi } from '$lib/features/users';
 
@@ -15,7 +16,7 @@ export async function loadStudentGroups() {
   ]);
   return {
     groups: groupsResult.status === 'fulfilled' ? groupsResult.value : [],
-    groupLoadFailed: groupsResult.status === 'rejected',
+    groupLoadFailure: groupsResult.status === 'rejected' ? statusOf(groupsResult.reason) : null,
     classes: directoryResult.status === 'fulfilled' ? directoryResult.value.classes : [],
     students: directoryResult.status === 'fulfilled' ? directoryResult.value.students : [],
     directoryFailed: directoryResult.status === 'rejected'

@@ -1,10 +1,10 @@
 <script lang="ts">
-  import '$lib/core/styles/workspace.css';
-  import WorkspaceNav from '$lib/core/ui/WorkspaceNav.svelte';
   import { goto } from '$app/navigation';
-  import { DashboardShell } from '$lib/core/ui';
+  import { DashboardShell, WorkspaceNav } from '$lib/core/ui';
   import { session, logout } from '$lib/features/auth';
+
   let { children } = $props();
+
   function handleLogout() {
     logout();
     void goto('/login');
@@ -12,8 +12,8 @@
 </script>
 
 <DashboardShell homeHref="/surveys" userName={session.user?.name ?? ''} onLogout={handleLogout}>
-  <div class="work-area">
-    <WorkspaceNav admin={session.user?.role === 'admin'} />
+  <WorkspaceNav admin={session.user?.role === 'admin'} />
+  <div class="px-3 pb-6 sm:px-0">
     {@render children()}
   </div>
 </DashboardShell>

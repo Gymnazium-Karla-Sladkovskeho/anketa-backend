@@ -1,21 +1,43 @@
 <script lang="ts">
+  import { statusOf } from '$lib/core/api';
   import { onMount, tick } from 'svelte';
-  import { t, i18n } from '$lib/core/i18n/index.svelte';
-  import { surveysApi } from '$lib/features/surveys';
-  import { usersApi } from '$lib/features/users';
   import type { Poll, PollPage, Teacher } from '$lib/core/api/contracts';
-  let result = $state<PollPage | null>(null),
-    teachers = $state<Teacher[]>([]);
-  let author = $state(''),
-    page = $state(1),
-    loading = $state(true),
-    failed = $state(false);
-  let detail = $state<Poll | null>(null),
-    detailLoading = $state(false),
-    detailFailed = $state(false);
+  import { t } from '$lib/core/i18n/index.svelte';
+  import { Button, LoadError, Notice, PageHeader } from '$lib/core/ui';
+  import { formatDateTime } from '$lib/core/utils';
+  import { QuestionList, surveysApi } from '$lib/features/surveys';
+  import { usersApi } from '$lib/features/users';
+
+  const PAGE_SIZE = 12;
+
+  // Survey list, filtered by author and paginated by the API.
+  let result = $state<PollPage | null>(null);
+  let author = $state('');
+  let page = $state(1);
+  let loading = $state(true);
+  let loadFailure = $state<number | null>(null);
+
+  // Author filter options.
+  let teachers = $state<Teacher[]>([]);
+  let authorsFailed = $state(false);
+
+  // Question preview of one survey.
+  let detail = $state<Poll | null>(null);
+  let detailLoading = $state(false);
+  let detailFailed = $state(false);
   let detailRequest = 0;
   let previewPanel: HTMLElement;
-  let authorsFailed = $state(false);
+
+  const previewOpen = $derived(detail !== null || detailLoading || detailFailed);
+  const totalPages = $derived(Math.max(1, result?.total_pages ?? 1));
+
+  function closePreview() {
+    detailRequest++; // ignore any preview response still in flight
+    detail = null;
+    detailLoading = false;
+    detailFailed = false;
+  }
+
   async function loadAuthors() {
     authorsFailed = false;
     try {
@@ -24,155 +46,126 @@
       authorsFailed = true;
     }
   }
-  async function load() {
+
+  async function loadPage(target: number) {
+    page = target;
     loading = true;
-    failed = false;
-    detail = null;
-    detailFailed = false;
-    detailRequest++;
-    detailLoading = false;
+    loadFailure = null;
+    closePreview();
     try {
-      result = await surveysApi.overview(author ? [Number(author)] : undefined, page, 12);
-    } catch {
-      failed = true;
+      result = await surveysApi.overview(author ? [Number(author)] : undefined, page, PAGE_SIZE);
+    } catch (error) {
+      loadFailure = statusOf(error);
     } finally {
       loading = false;
     }
   }
-  onMount(() => {
-    void load();
-    void loadAuthors();
-  });
-  async function open(id: number) {
+
+  async function openPreview(id: number) {
     const request = ++detailRequest;
-    detailLoading = true;
-    detailFailed = false;
     detail = null;
+    detailFailed = false;
+    detailLoading = true;
     try {
-      const value = await surveysApi.get(id);
-      if (request === detailRequest) detail = value;
+      const poll = await surveysApi.get(id);
+      if (request === detailRequest) detail = poll;
     } catch {
       if (request === detailRequest) detailFailed = true;
-    } finally {
-      if (request === detailRequest) {
-        detailLoading = false;
-        await tick();
-        previewPanel?.focus();
-        previewPanel?.scrollIntoView({ block: 'start' });
-      }
     }
+    if (request !== detailRequest) return;
+    detailLoading = false;
+    await tick();
+    previewPanel.focus();
+    previewPanel.scrollIntoView({ block: 'start' });
   }
-  const date = (value: string) =>
-    new Date(value).toLocaleString(i18n.locale === 'cs' ? 'cs-CZ' : 'en-GB');
+
+  // Admin screens load in onMount, not +page.ts: paging, filters and retries reload in place.
+  onMount(() => {
+    void loadPage(1);
+    void loadAuthors();
+  });
+
+  const card = 'min-w-0 rounded-2xl bg-surface p-4 sm:p-5';
 </script>
 
 <svelte:head><title>{t('admin.overview')} · Anketa GYKAS</title></svelte:head>
-<main class="admin-page">
-  <h1>{t('admin.overview')}</h1>
-  <p class="hint">{t('admin.overviewHint')}</p>
-  <section class="panel">
-    <label>
-      {t('admin.author')}<select
+
+<main class="my-6">
+  <PageHeader title={t('admin.overview')} hint={t('admin.overviewHint')} />
+
+  <section class={[card, 'mb-4']}>
+    <label class="block text-sm">
+      {t('admin.author')}
+      <select
+        class="mt-2 field"
         disabled={loading}
         bind:value={author}
-        onchange={() => {
-          page = 1;
-          void load();
-        }}
+        onchange={() => loadPage(1)}
       >
-        <option value="">{t('admin.allAuthors')}</option>{#each teachers as teacher}<option
-            value={String(teacher.id)}
-          >
-            {teacher.name}
-            {teacher.lastname}
-          </option>{/each}
+        <option value="">{t('admin.allAuthors')}</option>
+        {#each teachers as teacher (teacher.id)}
+          <option value={String(teacher.id)}>{teacher.name} {teacher.lastname}</option>
+        {/each}
       </select>
     </label>
   </section>
-  {#if authorsFailed}<p class="feedback info" role="status">
+
+  {#if authorsFailed}
+    <Notice>
       {t('admin.authorsFailed')}
-      <button class="ui-action ui-action--secondary" onclick={loadAuthors}>
-        {t('admin.retry')}
-      </button>
-    </p>{/if}
-  <div class="grid">
-    <section class="panel" aria-busy={loading}>
-      {#if loading}<p role="status">{t('admin.busy')}</p>
-      {:else if failed}<p role="alert">{t('admin.loadFailed')}</p>
-        <button class="ui-action ui-action--secondary" onclick={load}>
-          {t('admin.retry')}
-        </button>
+      <Button class="ml-2" onclick={loadAuthors}>{t('load.retry')}</Button>
+    </Notice>
+  {/if}
+
+  <div class="grid items-start gap-5 md:grid-cols-[minmax(0,1.4fr)_minmax(270px,1fr)]">
+    <section class={card} aria-busy={loading}>
+      {#if loading}
+        <p role="status">{t('admin.busy')}</p>
+      {:else if loadFailure !== null}
+        <LoadError status={loadFailure} onretry={() => loadPage(page)} />
       {:else if result}
-        {#each result.payload as poll (poll.id)}<article class="item">
-            <h3>{poll.name}</h3>
-            <p>{poll.teacher.name} {poll.teacher.lastname}</p>
-            <p>{date(poll.from)} → {date(poll.to)}</p>
-            <div class="actions">
-              <button class="ui-action ui-action--secondary" onclick={() => open(poll.id)}>
-                {t('admin.detail')}
-              </button>
-            </div>
-          </article>{:else}<p class="empty">{t('admin.empty')}</p>{/each}
-        <div class="toolbar">
-          <button
-            class="ui-action ui-action--secondary"
-            disabled={page <= 1 || loading}
-            onclick={() => {
-              page--;
-              void load();
-            }}
-          >
-            {t('admin.previous')}
-          </button><span>
-            {t('admin.page')}
-            {page} / {Math.max(1, result.totalPages)}
-          </span><button
-            class="ui-action ui-action--secondary"
-            disabled={page >= result.totalPages || loading}
-            onclick={() => {
-              page++;
-              void load();
-            }}
-          >
-            {t('admin.next')}
-          </button>
+        <div class="flex flex-col gap-3">
+          {#each result.payload as poll (poll.id)}
+            <article class="rounded-xl border border-line bg-panel p-4 text-sm text-panel-fg">
+              <h3 class="font-semibold wrap-anywhere">{poll.name}</h3>
+              <p class="mt-1">{poll.teacher.name} {poll.teacher.lastname}</p>
+              <p>{formatDateTime(poll.from)} → {formatDateTime(poll.to)}</p>
+              <Button class="mt-3" onclick={() => openPreview(poll.id)}>{t('admin.detail')}</Button>
+            </article>
+          {:else}
+            <p class="py-8 text-center text-sm">{t('admin.empty')}</p>
+          {/each}
         </div>
+
+        <nav class="mt-4 flex flex-wrap items-center gap-3 text-sm" aria-label={t('ui.pagination')}>
+          <Button disabled={page <= 1} onclick={() => loadPage(page - 1)}>
+            {t('admin.previous')}
+          </Button>
+          <span>{t('admin.page')} {page} / {totalPages}</span>
+          <Button disabled={page >= totalPages} onclick={() => loadPage(page + 1)}>
+            {t('admin.next')}
+          </Button>
+        </nav>
       {/if}
     </section>
+
+    <!-- On narrow screens the preview appears above the list, and only while it is open. -->
     <section
-      class="panel preview-panel"
-      class:has-preview={detail !== null || detailLoading || detailFailed}
+      bind:this={previewPanel}
+      class={[card, 'scroll-mt-4 max-md:-order-1', !previewOpen && 'max-md:hidden']}
       aria-busy={detailLoading}
       tabindex="-1"
-      bind:this={previewPanel}
     >
-      <h2>{t('admin.questions')}</h2>
-      {#if detailLoading}<p role="status">{t('admin.busy')}</p>{:else if detailFailed}<p
-          role="alert"
-        >
-          {t('admin.loadFailed')}
-        </p>
-      {:else if detail}<h3>{detail.name}</h3>
-        {#each detail.questions ?? [] as question, index}<article class="item">
-            <h3>{index + 1}. {question.name}</h3>
-            <p>
-              {t(
-                question.type === 'OPEN'
-                  ? 'editor.open'
-                  : question.type === 'CLOSE'
-                    ? 'editor.choice'
-                    : 'editor.numeric'
-              )}
-            </p>
-            {#if question.type === 'CLOSE'}<ul>
-                {#each question.choices as choice}<li>• {choice.name}</li>{/each}
-              </ul>{/if}
-          </article>{:else}<p>{t('admin.empty')}</p>{/each}<button
-          class="ui-action ui-action--secondary"
-          onclick={() => (detail = null)}
-        >
-          {t('admin.close')}
-        </button>{/if}
+      <h2 class="mb-4 font-semibold">{t('admin.questions')}</h2>
+      {#if detailLoading}
+        <p role="status">{t('admin.busy')}</p>
+      {:else if detailFailed}
+        <Notice tone="error">{t('load.failed')}</Notice>
+      {:else if detail}
+        <h3 class="mb-3 font-semibold wrap-anywhere">{detail.name}</h3>
+        <QuestionList questions={detail.questions ?? []} />
+        <Button class="mt-4" onclick={closePreview}>{t('admin.close')}</Button>
+      {/if}
     </section>
   </div>
 </main>

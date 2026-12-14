@@ -1,35 +1,44 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import type { HTMLButtonAttributes } from 'svelte/elements';
 
-  type Props = {
-    variant?: 'primary' | 'secondary' | 'danger' | 'text';
-    type?: 'button' | 'submit' | 'reset';
-    disabled?: boolean;
-    onclick?: () => void;
+  type Variant = 'primary' | 'secondary' | 'danger' | 'text' | 'ink';
+  type Props = HTMLButtonAttributes & {
+    variant?: Variant;
+    /** Renders a link styled as a button. */
+    href?: string;
     children: Snippet;
-    color?: string;
-    textColor?: string;
-    class?: string;
   };
+
   let {
-    variant,
+    variant = 'secondary',
+    href,
     type = 'button',
-    disabled = false,
-    onclick,
+    class: className = '',
     children,
-    color = 'var(--ink)',
-    textColor = '#fff',
-    class: className = ''
+    ...rest
   }: Props = $props();
+
+  // Each variant sets its own colours so that no two utilities compete for one property.
+  const variants: Record<Variant, string> = {
+    primary: 'border-transparent bg-action text-action-fg',
+    secondary: 'border-line bg-row text-panel-fg',
+    danger: 'border-danger-line bg-danger text-danger-fg',
+    text: 'border-transparent bg-transparent text-inherit underline underline-offset-3',
+    ink: 'border-transparent bg-ink text-white'
+  };
+
+  const classes = $derived([
+    'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border',
+    'px-4 py-2.5 text-center text-sm leading-snug font-semibold no-underline transition-[filter]',
+    'hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none',
+    variants[variant],
+    className
+  ]);
 </script>
 
-<button
-  {type}
-  {disabled}
-  {onclick}
-  style:background-color={variant ? undefined : color}
-  style:color={variant ? undefined : textColor}
-  class={`${variant ? `ui-action ui-action--${variant}` : ''} inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-[filter,box-shadow] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
->
-  {@render children()}
-</button>
+{#if href}
+  <a {href} class={classes}>{@render children()}</a>
+{:else}
+  <button {type} class={classes} {...rest}>{@render children()}</button>
+{/if}

@@ -1,10 +1,12 @@
+import { parseId } from '$lib/core/utils';
 import { getTemplateSources, templatesApi } from '$lib/features/templates';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = async ({ parent, url }) => {
   await parent();
   const initialGlobal = url.searchParams.get('global') === 'true';
-  const id = url.searchParams.get('template');
+  const rawId = url.searchParams.get('template');
+  const id = parseId(rawId);
   let options = {
     sources: [] as Awaited<ReturnType<typeof getTemplateSources>>,
     sourceFailed: false
@@ -14,14 +16,14 @@ export const load: PageLoad = async ({ parent, url }) => {
   } catch {
     options.sourceFailed = true;
   }
-  if (!id) return { ...options, initial: null, initialGlobal };
-  if (!/^\d+$/.test(id) || !Number.isSafeInteger(Number(id)) || Number(id) < 1) {
+  if (!rawId) return { ...options, initial: null, initialGlobal };
+  if (id === null) {
     return { ...options, sourceFailed: true, initial: null, initialGlobal };
   }
   try {
     return {
       ...options,
-      initial: await templatesApi.get(Number(id), initialGlobal),
+      initial: await templatesApi.get(id, initialGlobal),
       initialGlobal
     };
   } catch {

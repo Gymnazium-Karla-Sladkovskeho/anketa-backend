@@ -3,4 +3,4 @@
   let { data } = $props();
 </script>
 
-<TemplatesPage sources={data.sources} failed={data.failed} />
+<TemplatesPage sources={data.sources} failure={data.failure} />

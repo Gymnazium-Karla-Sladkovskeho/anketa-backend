@@ -1,5 +1,5 @@
 import { api, clearAccessToken, setAccessToken } from '$lib/core/api';
-import type { CurrentUserResponse, TokenResponse } from '$lib/core/api/contracts';
+import type { CurrentUserResponse, LoginRequest, TokenResponse } from '$lib/core/api/contracts';
 import type { Credentials, Role, User } from '../model/types';
 import { session } from '../model/session.svelte';
 
@@ -26,7 +26,10 @@ export async function login(credentials: Credentials): Promise<User> {
   try {
     const token = await api<TokenResponse>('/auth', {
       method: 'POST',
-      body: JSON.stringify({ username: credentials.login, password: credentials.password })
+      body: JSON.stringify({
+        username: credentials.login,
+        password: credentials.password
+      } satisfies LoginRequest)
     });
     if (
       !token.access_token ||
@@ -39,6 +42,7 @@ export async function login(credentials: Credentials): Promise<User> {
     const profile = await api<CurrentUserResponse & { must_change_password?: boolean }>('/auth/me');
     const role = normalizeRole(profile.role);
     return {
+      username: credentials.login,
       name: `${profile.name} ${profile.lastname}`.trim(),
       role,
       mustChangePassword: role === 'student' && profile.must_change_password === true
