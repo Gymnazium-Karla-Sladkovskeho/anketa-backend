@@ -73,11 +73,10 @@ fun Application.module() {
     val teacherService: TeacherService by dependencies
 
     routing {
-        // All backend endpoints live under /api; the frontend calls this prefix.
+        // API endpoints live under /api; the frontend calls this prefix.
         // Keep this as a route wrapper (not ktor.deployment.rootPath): Ktor 3.6's
         // routing-openapi drops the leading slash from generated paths when rootPath is set.
         route("/api") {
-            configureRouting()
             configureHttp()
 
             route("/auth") {
@@ -103,5 +102,9 @@ fun Application.module() {
                 }
             }
         }
+
+        // Root-level routes stay outside /api: this is where the frontend/static content
+        // will be served. The template smoke test and static demo currently live here.
+        configureRouting()
     }
 }

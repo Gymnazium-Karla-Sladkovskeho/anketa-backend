@@ -12,21 +12,29 @@ every proxy (development and production) had to know about the rewrite. Swagger 
 tests documented unprefixed paths, which differed from what clients actually called. Deploying the
 frontend and backend on one origin also makes an unprefixed namespace ambiguous.
 
+The frontend is planned to be served by the backend on the same origin, so browser requests to the
+API stay same-origin and no CORS configuration is needed.
+
 ## Decision
 
-All backend routes — the API, Swagger UI, the smoke-test endpoint and the static demo — are
-registered inside a single top-level `route("/api")` in `Application.module()`. Feature modules keep
-their relative route definitions. `ktor.deployment.rootPath` was considered but rejected because
-Ktor 3.6's routing-openapi generates paths without the leading slash (`api/auth`) when it is used;
-the route wrapper produces `/api/auth`.
+API routes and Swagger UI are registered inside a single top-level `route("/api")` in
+`Application.module()`. Feature modules keep their relative route definitions. Swagger generates its
+document from the `/api` subtree only, so frontend/static routes do not appear in the API spec.
+Root-level routes (the smoke test, the static demo and later the frontend/SPA) stay outside `/api`,
+so the root is reserved for the frontend. `ktor.deployment.rootPath` was considered but rejected because Ktor
+3.6's routing-openapi generates paths without the leading slash (`api/auth`) when it is used; the
+route wrapper produces `/api/auth`.
 
 ## Consequences
 
 - The public API contract is `/api/...`; clients need no proxy rewrite. The Vite proxy must stop
   stripping the prefix in a separate frontend change.
-- Blackbox `baseUrl` and the CI readiness check use `/api`.
-- `/` is no longer served; the smoke-test endpoint is at `/api/`.
+- Serving the frontend from the same Ktor application keeps browser requests same-origin, so no CORS
+  configuration is required.
+- Blackbox `baseUrl` and the API routes use `/api`; the CI readiness check and `rootUrl` use `/`.
+- `/` is not an API endpoint: it currently serves the smoke test and `/static` serves the demo;
+  when the frontend is served, it takes over the root.
 - Swagger UI is at `/api/openapi` and generated OpenAPI paths include the `/api` prefix.
-- A reverse proxy should forward `/api` unchanged.
-- The old unprefixed paths are removed without aliases; the frontend in this repository is the only
-  known consumer.
+- A reverse proxy should forward `/api` unchanged and serve everything else from the frontend.
+- The old unprefixed API paths are removed without aliases; the frontend in this repository is the
+  only known consumer.

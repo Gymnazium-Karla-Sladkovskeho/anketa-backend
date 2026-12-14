@@ -1,4 +1,4 @@
-GET {{baseUrl}}/
+GET {{rootUrl}}/
 
 HTTP 200
 

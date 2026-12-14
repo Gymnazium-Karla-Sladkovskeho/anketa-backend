@@ -25,23 +25,26 @@ docker compose up -d postgres
 ./gradlew run
 ```
 
-Server starts at <http://localhost:8080>; all backend routes are mounted under `/api`.
-Try the smoke-test endpoint:
+Server starts at <http://localhost:8080>. API routes are mounted under `/api`; `/` and `/static`
+are outside the API namespace and reserved for the frontend/static content. Try the smoke-test
+endpoint:
 
 ```bash
-curl http://localhost:8080/api/                       # 200 "Hello, World!"
+curl http://localhost:8080/                            # 200 "Hello, World!"
 ```
 
 API docs (Swagger UI) are at <http://localhost:8080/api/openapi>, static content demo at
-<http://localhost:8080/api/static/index.html>. The API itself is exercised by the blackbox
+<http://localhost:8080/static/index.html>. The API itself is exercised by the blackbox
 suite (see [Blackbox tests](#blackbox-tests-hurl)).
 
 ### API base path
 
-`Application.module()` registers every route inside a single `route("/api")`, so the backend
-root `/` is not an API endpoint. Clients call `/api/...`; a reverse proxy should forward the
-`/api` prefix unchanged. Swagger is mounted at `/api/openapi` and generates paths with the
-same prefix.
+`Application.module()` registers API routes inside a single `route("/api")` and keeps root-level
+routes outside it. Clients call `/api/...`; a reverse proxy should forward the `/api` prefix
+unchanged and serve everything else from the frontend. The root currently hosts the smoke-test
+endpoint and the static demo; when the frontend is served, it takes over `/`. Serving the frontend
+from the same backend origin means no CORS configuration is required. Swagger is mounted at
+`/api/openapi` and generates paths with the same prefix.
 
 ---
 
@@ -134,8 +137,8 @@ src/main/kotlin/cz/cvut/fit/gykas/
 │     ├─ Serialization.kt           # ContentNegotiation with kotlinx.serialization JSON
 │     ├─ StatusPages.kt             # uncaught exceptions → 500
 │     ├─ Security.kt                # JWT bearer auth ("auth-jwt"), configured from application.yaml
-│     ├─ Http.kt                    # Swagger UI at /api/openapi (spec from the routing tree)
-│     └─ Routing.kt                 # GET /api/ smoke-test route (no DB) + /api/static
+│     ├─ Http.kt                    # Swagger UI at /api/openapi (spec from the /api subtree)
+│     └─ Routing.kt                 # root-level GET / smoke test (no DB) + /static
 └─ features/
    └─ user/                         # one vertical slice; copy this to add a new feature
       ├─ application                # usecases
@@ -156,10 +159,10 @@ src/main/kotlin/cz/cvut/fit/gykas/
 src/main/resources/
 ├─ application.yaml                 # ktor modules + postgres.* and jwt.* config (env-overridable)
 ├─ logback.xml                      # console logging
-└─ static/index.html                # served at /api/static/index.html
+└─ static/index.html                # served at /static/index.html
 
 src/test/kotlin/cz/cvut/fit/gykas/
-└─ ApplicationTest.kt               # smoke test for GET /api/ (runs without a database)
+└─ ApplicationTest.kt               # smoke test for GET / (runs without a database)
 ```
 
 Request flow for `GET /users/1`:
@@ -223,20 +226,20 @@ suspend fun <T> dbQuery(block: suspend JdbcTransaction.() -> T): T =
   (env-overridable), not hardcoded. **No routes are protected by default** — wrap routes in
   `authenticate("auth-jwt") { ... }` to require a valid bearer token.
 - **`Http.kt`** — `Route.configureHttp()` installs `swaggerUI(path = "openapi")` under the `/api`
-  route. With no explicit source configured, Ktor generates the OpenAPI document from the
-  application's routing tree (`ktor-server-routing-openapi`), so the docs at
-  <http://localhost:8080/api/openapi> always match the registered routes with zero maintenance;
-  generated paths include the `/api` prefix.
+  route. The OpenAPI document is generated from the `/api` routing subtree only
+  (`ktor-server-routing-openapi`), so root-level frontend/static routes are not documented as API
+  endpoints. The docs at <http://localhost:8080/api/openapi> always match the registered API routes
+  with zero maintenance; generated paths include the `/api` prefix.
 - **`Routing.kt`** — `Route.configureRouting()` adds the classic `GET / → "Hello, World!"` smoke-test
   endpoint (no DB needed) and `staticResources("/static", "static")` serving `resources/static`;
-  both are mounted under `/api` (`/api/` and `/api/static`).
+  both are registered outside `/api`, so `/` stays available for the frontend.
 
 ### `src/test/kotlin/.../ApplicationTest.kt` — smoke test
 
 Uses `ktor-server-test-host` (`testApplication`). It overrides the config with an empty
 `MapApplicationConfig` so `application.yaml` (and therefore the full module with its PostgreSQL
 connection) is **not** loaded — the test installs only `configureRouting()` and asserts
-`GET /api/ → 200 "Hello, World!"`. Runs as part of `./gradlew build`, no database required.
+`GET / → 200 "Hello, World!"`. Runs as part of `./gradlew build`, no database required.
 
 ### `features/user/*` — the example feature slice
 
@@ -367,26 +370,29 @@ Ktor artifacts come from the Ktor version catalog (`io.ktor:ktor-version-catalog
   permanently removed is only the generator's *demo code*: the H2/R2DBC `UsersService` sample, the
   raw-JDBC `CityService` sample, `GreetingService`, and the H2/R2DBC driver dependencies — they
   duplicate or conflict with the real PostgreSQL + Exposed DAO stack.
-- **Swagger docs are generated from the routing tree** — `swaggerUI(path = "openapi")` with no
-  explicit source makes Ktor build the OpenAPI document from the registered routes, so the docs never
-  drift from the code and no spec file has to be maintained. (A static spec file can be supplied
-  later via `swaggerFile` if richer descriptions are needed.)
+- **Swagger docs are generated from the `/api` route subtree** — `swaggerUI(path = "openapi")` with
+  an explicit `OpenApiDocSource.Routing` over `apiRoute.descendants()` builds the document only from
+  the registered API routes, so root-level frontend/static routes stay out of the spec and no spec
+  file has to be maintained. (A static spec file can be supplied later if richer descriptions are
+  needed.)
 - **JWT config lives in `application.yaml`, not code** — with development defaults and env-var
   overrides, same pattern as the database config. The default `secret` is for local development only.
-- **All routes live under `/api`** — one top-level `route("/api")` in `Application.module()` makes the
-  public contract explicit and lets the frontend use the same prefix in development and production.
-  `ktor.deployment.rootPath` was rejected because Ktor 3.6's routing-openapi drops the leading slash
-  from generated paths; see ADR-0003.
+- **API routes live under `/api`; the root is reserved for the frontend** — one top-level
+  `route("/api")` in `Application.module()` makes the public contract explicit and lets the frontend
+  use the same prefix in development and production. Root-level routes (smoke test, static demo,
+  later the SPA) stay outside it. `ktor.deployment.rootPath` was rejected because Ktor 3.6's
+  routing-openapi drops the leading slash from generated paths; see ADR-0003.
 
 ## HTTP API
 
-All application routes live under `/api`; the prefix is registered once in `Application.module()`.
-Swagger UI is at `/api/openapi` (spec at `/api/openapi/documentation.yaml`).
+API routes live under `/api`; `/` and `/static` are root-level and outside the API namespace.
+The prefix is registered once in `Application.module()`. Swagger UI is at `/api/openapi` (spec at
+`/api/openapi/documentation.yaml`).
 
 | Method | Path | Access | Body | Success | Errors |
 |--------|------|--------|------|---------|--------|
-| GET    | `/api/` | public | — | 200 text | — |
-| GET    | `/api/static/*` | public | — | 200 file | 404 |
+| GET    | `/` | public | — | 200 text | — |
+| GET    | `/static/*` | public | — | 200 file | 404 |
 | GET    | `/api/openapi` | public | — | 200 Swagger UI | — |
 | POST   | `/api/auth` | public | `LoginRequest` | 201 `LoginResponse` | 401 |
 | GET    | `/api/auth/me` | authenticated | — | 200 `LoggedInUserResponse` | 401 |
@@ -424,11 +430,10 @@ podman run --name gykas-postgres \
 ./gradlew run                                     # Responding at http://0.0.0.0:8080
 
 # plugins (all verified OK)
-curl -s localhost:8080/api/                              # 200 Hello, World!
-curl -s localhost:8080/api/static/index.html             # 200 <h1>Hello Ktor!</h1>
+curl -s localhost:8080/                                  # 200 Hello, World!
+curl -s localhost:8080/static/index.html                 # 200 <h1>Hello Ktor!</h1>
 curl -s localhost:8080/api/openapi                       # 200 text/html (Swagger UI)
 curl -s localhost:8080/api/openapi/documentation.yaml    # 200 generated spec; paths start with /api
-curl -s -o /dev/null -w '%{http_code}' localhost:8080/   # 404 — nothing is served outside /api
 
 # API smoke test (auth/student/teacher) — blackbox hurl suite, all verified OK:
 #   ./gradlew run -Penv=test        (terminal 1)
