@@ -1,27 +1,33 @@
 <script lang="ts">
-  import { statusOf } from '$lib/core/api';
-  import { onMount, tick } from 'svelte';
+  import { goto, invalidateAll } from '$app/navigation';
+  import { navigating } from '$app/state';
+  import { tick } from 'svelte';
   import type { Poll, PollPage, Teacher } from '$lib/core/api/contracts';
   import { t } from '$lib/core/i18n/index.svelte';
   import { Button, LoadError, Notice, PageHeader } from '$lib/core/ui';
-  import { formatDateTime } from '$lib/core/utils';
+  import { formatDateTime, parseId } from '$lib/core/utils';
   import { QuestionList, surveysApi } from '$lib/features/surveys';
-  import { usersApi } from '$lib/features/users';
 
-  const PAGE_SIZE = 12;
+  let {
+    result,
+    failure,
+    pageNumber,
+    author,
+    teachers,
+    authorsFailure
+  }: {
+    result: PollPage | null;
+    failure: number | null;
+    pageNumber: number;
+    author: number | null;
+    teachers: Teacher[];
+    authorsFailure: number | null;
+  } = $props();
 
-  // Survey list, filtered by author and paginated by the API.
-  let result = $state<PollPage | null>(null);
-  let author = $state('');
-  let page = $state(1);
-  let loading = $state(true);
-  let loadFailure = $state<number | null>(null);
+  // Navigation state is owned by the URL; the loader provides page and author.
+  const loading = $derived(navigating.to?.url.pathname === '/admin/surveys-overview');
 
-  // Author filter options.
-  let teachers = $state<Teacher[]>([]);
-  let authorsFailed = $state(false);
-
-  // Question preview of one survey.
+  // Question preview of one survey, loaded on demand and kept while it is open.
   let detail = $state<Poll | null>(null);
   let detailLoading = $state(false);
   let detailFailed = $state(false);
@@ -31,6 +37,14 @@
   const previewOpen = $derived(detail !== null || detailLoading || detailFailed);
   const totalPages = $derived(Math.max(1, result?.total_pages ?? 1));
 
+  function overviewHref(targetPage: number, targetAuthor: number | null): string {
+    const params = new URLSearchParams();
+    if (targetPage > 1) params.set('page', String(targetPage));
+    if (targetAuthor !== null) params.set('author', String(targetAuthor));
+    const query = params.toString();
+    return `/admin/surveys-overview${query ? `?${query}` : ''}`;
+  }
+
   function closePreview() {
     detailRequest++; // ignore any preview response still in flight
     detail = null;
@@ -38,26 +52,16 @@
     detailFailed = false;
   }
 
-  async function loadAuthors() {
-    authorsFailed = false;
-    try {
-      teachers = await usersApi.allTeachers();
-    } catch {
-      authorsFailed = true;
-    }
-  }
-
-  async function loadPage(target: number) {
-    page = target;
-    loading = true;
-    loadFailure = null;
+  async function loadPage(targetPage: number, targetAuthor = author) {
+    if (loading) return;
     closePreview();
     try {
-      result = await surveysApi.overview(author ? [Number(author)] : undefined, page, PAGE_SIZE);
-    } catch (error) {
-      loadFailure = statusOf(error);
-    } finally {
-      loading = false;
+      await goto(overviewHref(targetPage, targetAuthor), {
+        keepFocus: true,
+        noScroll: true
+      });
+    } catch {
+      // Loader errors are rendered by the route error page.
     }
   }
 
@@ -79,12 +83,6 @@
     previewPanel.scrollIntoView({ block: 'start' });
   }
 
-  // Admin screens load in onMount, not +page.ts: paging, filters and retries reload in place.
-  onMount(() => {
-    void loadPage(1);
-    void loadAuthors();
-  });
-
   const card = 'min-w-0 rounded-2xl bg-surface p-4 sm:p-5';
 </script>
 
@@ -99,8 +97,8 @@
       <select
         class="mt-2 field"
         disabled={loading}
-        bind:value={author}
-        onchange={() => loadPage(1)}
+        value={author === null ? '' : String(author)}
+        onchange={(event) => loadPage(1, parseId(event.currentTarget.value))}
       >
         <option value="">{t('admin.allAuthors')}</option>
         {#each teachers as teacher (teacher.id)}
@@ -110,10 +108,10 @@
     </label>
   </section>
 
-  {#if authorsFailed}
+  {#if authorsFailure !== null}
     <Notice>
       {t('admin.authorsFailed')}
-      <Button class="ml-2" onclick={loadAuthors}>{t('load.retry')}</Button>
+      <Button class="ml-2" onclick={() => invalidateAll()}>{t('load.retry')}</Button>
     </Notice>
   {/if}
 
@@ -121,8 +119,8 @@
     <section class={card} aria-busy={loading}>
       {#if loading}
         <p role="status">{t('admin.busy')}</p>
-      {:else if loadFailure !== null}
-        <LoadError status={loadFailure} onretry={() => loadPage(page)} />
+      {:else if failure !== null}
+        <LoadError status={failure} />
       {:else if result}
         <div class="flex flex-col gap-3">
           {#each result.payload as poll (poll.id)}
@@ -138,11 +136,11 @@
         </div>
 
         <nav class="mt-4 flex flex-wrap items-center gap-3 text-sm" aria-label={t('ui.pagination')}>
-          <Button disabled={page <= 1} onclick={() => loadPage(page - 1)}>
+          <Button disabled={pageNumber <= 1} onclick={() => loadPage(pageNumber - 1)}>
             {t('admin.previous')}
           </Button>
-          <span>{t('admin.page')} {page} / {totalPages}</span>
-          <Button disabled={page >= totalPages} onclick={() => loadPage(page + 1)}>
+          <span>{t('admin.page')} {pageNumber} / {totalPages}</span>
+          <Button disabled={pageNumber >= totalPages} onclick={() => loadPage(pageNumber + 1)}>
             {t('admin.next')}
           </Button>
         </nav>

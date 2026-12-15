@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { t } from '$lib/core/i18n/index.svelte';
 
@@ -41,8 +42,7 @@
   let toggleButton: HTMLButtonElement;
 
   // Close the mobile menu after every navigation.
-  $effect(() => {
-    void page.url.pathname;
+  afterNavigate(() => {
     expanded = false;
   });
 

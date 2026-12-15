@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import { beforeNavigate, invalidateAll } from '$app/navigation';
   import { ApiError, statusOf } from '$lib/core/api';
   import type { SchoolClass, Student, StudentListSummary } from '$lib/core/api/contracts';
@@ -39,6 +39,7 @@
   let savedSignature = $state('');
   let studentQuery = $state('');
   let className = $state('');
+  let nameInput = $state<HTMLInputElement>();
 
   let busy = $state(false);
   let errorKey = $state<MessageKey | null>(null);
@@ -101,10 +102,8 @@
   }
 
   async function focusEditor() {
-    await tick();
-    const field = document.getElementById('group-name');
-    field?.scrollIntoView({ block: 'center' });
-    field?.focus({ preventScroll: true });
+    nameInput?.scrollIntoView({ block: 'center' });
+    nameInput?.focus({ preventScroll: true });
   }
 
   function createGroup() {
@@ -309,6 +308,7 @@
               id="group-name"
               class="field"
               required
+              bind:this={nameInput}
               bind:value={name}
               aria-invalid={nameMissing || undefined}
             />

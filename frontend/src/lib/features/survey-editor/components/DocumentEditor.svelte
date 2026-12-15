@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import { beforeNavigate, invalidateAll } from '$app/navigation';
   import { ApiError } from '$lib/core/api';
   import type { Template, TemplateInput, TemplateSummary } from '$lib/core/api/contracts';
   import { t } from '$lib/core/i18n/index.svelte';
   import type { MessageKey } from '$lib/core/i18n/index.svelte';
   import { Button, FieldError, Notice } from '$lib/core/ui';
-  import { focusOnMount } from '$lib/core/utils';
+  import { createFieldFocus, focusOnMount } from '$lib/core/utils';
   import {
     draftQuestion,
     invalidQuestionFields,
@@ -43,6 +43,8 @@
   } = $props();
 
   const sourceKey = (id: number, global: boolean) => `${global ? 'global' : 'local'}-${id}`;
+  const fieldFocus = createFieldFocus();
+  const registerField = fieldFocus.register;
   // Questions of a global template are fixed when a survey is created from it.
   const lockQuestions = untrack(() => mode === 'survey' && initialGlobal);
 
@@ -115,10 +117,7 @@
   );
 
   async function focusField(id: string) {
-    await tick();
-    const field = document.getElementById(id);
-    field?.focus({ preventScroll: true });
-    field?.scrollIntoView({ block: 'center' });
+    await fieldFocus.focus(id);
   }
 
   function failure(error: unknown, fallback: MessageKey): MessageKey {
@@ -266,6 +265,7 @@
             id="document-name"
             class="field"
             required
+            use:registerField={'document-name'}
             bind:value={name}
             aria-invalid={(showValidation && !name.trim()) || undefined}
             aria-describedby={showValidation && !name.trim() ? 'document-name-error' : undefined}
@@ -283,6 +283,7 @@
                   class="field"
                   type="datetime-local"
                   required
+                  use:registerField={'opens-at'}
                   bind:value={from}
                   aria-invalid={fromInvalid || undefined}
                   aria-describedby={fromInvalid ? 'opens-error' : undefined}
@@ -298,6 +299,7 @@
                   class="field"
                   type="datetime-local"
                   required
+                  use:registerField={'closes-at'}
                   bind:value={to}
                   aria-invalid={toInvalid || undefined}
                   aria-describedby={toInvalid ? 'closes-error' : undefined}
@@ -324,6 +326,7 @@
               <QuestionEditor
                 {index}
                 {showValidation}
+                {registerField}
                 bind:question={questions[index]}
                 onremove={() => (questions = questions.filter((item) => item.key !== question.key))}
               />

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import type { PollSummary } from '$lib/core/api/contracts';
   import { t } from '$lib/core/i18n/index.svelte';
   import { LoadError } from '$lib/core/ui';
@@ -22,7 +21,7 @@
     }
   ]);
 
-  onMount(() => {
+  $effect(() => {
     const timer = setInterval(() => (now = Date.now()), 30_000);
     return () => clearInterval(timer);
   });

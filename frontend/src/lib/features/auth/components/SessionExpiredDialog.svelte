@@ -5,8 +5,9 @@
   import { t } from '$lib/core/i18n/index.svelte';
   import type { MessageKey } from '$lib/core/i18n/index.svelte';
   import { Button } from '$lib/core/ui';
+  import { modal } from '$lib/core/utils';
   import { login } from '../api/auth.api';
-  import { logout, session } from '../model/session.svelte';
+  import { session } from '../model/session.svelte';
 
   /**
    * Asks for the password again when the backend rejects the token. The page underneath
@@ -14,22 +15,16 @@
    */
   const open = $derived(session.expired && session.user !== null);
 
-  let dialog: HTMLDialogElement;
-  let passwordField: HTMLInputElement;
   let username = $state('');
   let password = $state('');
   let busy = $state(false);
   let errorKey = $state<MessageKey | null>(null);
 
   $effect(() => {
-    if (open && !dialog.open) {
+    if (open) {
       username = untrack(() => session.user?.username ?? '');
       password = '';
       errorKey = null;
-      dialog.showModal();
-      passwordField.focus();
-    } else if (!open && dialog.open) {
-      dialog.close();
     }
   });
 
@@ -46,8 +41,7 @@
       // The login field is read-only: only the same account can continue on this page,
       // so its unsaved input never ends up under someone else's session.
       const user = await login({ login: username.trim(), password });
-      session.user = user;
-      session.expired = false;
+      session.signIn(user);
       if (user.mustChangePassword) await goto('/change-password');
       // Reload page data that failed while the session was expired; form state is kept.
       else await invalidateAll();
@@ -60,7 +54,7 @@
   }
 
   async function signOut() {
-    logout();
+    session.signOut();
     await goto('/login');
   }
 
@@ -69,7 +63,7 @@
 
 <!-- Escape must not close it: without a valid session every request would fail. -->
 <dialog
-  bind:this={dialog}
+  use:modal={open}
   class="m-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl bg-surface p-6 text-fg shadow-xl backdrop:bg-ink/60"
   aria-labelledby="session-expired-title"
   aria-describedby="session-expired-text"
@@ -95,7 +89,7 @@
       class="field"
       type="password"
       autocomplete="current-password"
-      bind:this={passwordField}
+      data-autofocus
       bind:value={password}
       aria-invalid={errorKey ? true : undefined}
       aria-describedby={errorKey ? 'session-error' : undefined}

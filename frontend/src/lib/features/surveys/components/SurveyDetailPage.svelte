@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import { goto, invalidateAll } from '$app/navigation';
   import { ApiError } from '$lib/core/api';
   import type { Poll } from '$lib/core/api/contracts';
@@ -39,7 +39,7 @@
     close: 'detail.closeConfirm'
   };
 
-  onMount(() => {
+  $effect(() => {
     const timer = setInterval(() => (now = Date.now()), 30_000);
     return () => clearInterval(timer);
   });

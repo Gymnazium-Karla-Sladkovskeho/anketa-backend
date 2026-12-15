@@ -4,36 +4,50 @@
   import schoolPattern from '$lib/assets/school-pattern.svg';
   import { ApiError } from '$lib/core/api';
   import { i18n, t } from '$lib/core/i18n/index.svelte';
+  import type { MessageKey } from '$lib/core/i18n/index.svelte';
   import { Brand, Button } from '$lib/core/ui';
   import { login as loginRequest } from '../api/auth.api';
   import { homeFor } from '../model/routes';
   import { session } from '../model/session.svelte';
+  import type { User } from '../model/types';
 
   let login = $state('');
   let password = $state('');
   let status = $state<'idle' | 'loading' | 'error'>('idle');
-  let errorText = $state('');
+  let errorKey = $state<MessageKey | null>(null);
+  let loginInput: HTMLInputElement;
+  let passwordInput: HTMLInputElement;
+
+  async function focusField(field: 'login' | 'password') {
+    await tick();
+    (field === 'login' ? loginInput : passwordInput)?.focus();
+  }
 
   async function handleSubmit(event: SubmitEvent) {
     event.preventDefault();
     if (!login.trim() || !password) {
       status = 'error';
-      errorText = t('login.empty');
+      errorKey = 'login.empty';
+      await focusField(!login.trim() ? 'login' : 'password');
       return;
     }
+
     status = 'loading';
+    errorKey = null;
+    let user: User;
     try {
-      const user = await loginRequest({ login: login.trim(), password });
-      session.user = user;
-      await goto(user.mustChangePassword ? '/change-password' : homeFor(user.role));
+      user = await loginRequest({ login: login.trim(), password });
     } catch (error) {
       status = 'error';
-      const wrongCredentials = error instanceof ApiError && error.status === 401;
-      errorText = t(wrongCredentials ? 'login.failed' : 'login.unavailable');
+      errorKey =
+        error instanceof ApiError && error.status === 401 ? 'login.failed' : 'login.unavailable';
       // The disabled fieldset dropped focus; put it back where the user retries.
-      await tick();
-      document.getElementById('password')?.focus();
+      await focusField('password');
+      return;
     }
+
+    session.signIn(user);
+    await goto(user.mustChangePassword ? '/change-password' : homeFor(user.role));
   }
 
   const label = 'mt-5 mb-2 block text-xs font-semibold';
@@ -87,7 +101,9 @@
             class={input}
             type="text"
             autocomplete="username"
+            bind:this={loginInput}
             bind:value={login}
+            aria-invalid={status === 'error' || undefined}
             aria-describedby={status === 'error' ? 'login-error' : undefined}
           />
           <label class={label} for="password">{t('login.password')}</label>
@@ -96,11 +112,13 @@
             class={input}
             type="password"
             autocomplete="current-password"
+            bind:this={passwordInput}
             bind:value={password}
+            aria-invalid={status === 'error' || undefined}
             aria-describedby={status === 'error' ? 'login-error' : undefined}
           />
           <p id="login-error" class="my-2.5 min-h-6 text-xs text-error" role="alert">
-            {status === 'error' ? errorText : ''}
+            {errorKey ? t(errorKey) : ''}
           </p>
           <Button variant="ink" type="submit" class="w-full" disabled={status === 'loading'}>
             {status === 'loading' ? t('login.loading') : t('login.submit')}

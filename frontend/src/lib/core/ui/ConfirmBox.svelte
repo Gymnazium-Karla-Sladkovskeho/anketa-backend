@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { t } from '$lib/core/i18n/index.svelte';
+  import { confirmFocus } from '../utils/focus';
   import Button from './Button.svelte';
 
   let {
@@ -18,24 +18,11 @@
     onconfirm: () => void;
     oncancel: () => void;
   } = $props();
-
-  let box: HTMLElement;
-
-  // Start on the safe choice, so a stray Enter cannot confirm a deletion; when the box goes
-  // away, give focus back to whatever opened it.
-  onMount(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    box.querySelector<HTMLElement>('[data-cancel]')?.focus();
-    return () => {
-      setTimeout(() => {
-        if (document.activeElement === document.body && opener?.isConnected) opener.focus();
-      });
-    };
-  });
 </script>
 
+<!-- Start on the safe choice; when the box goes away, the action returns focus to its opener. -->
 <div
-  bind:this={box}
+  use:confirmFocus
   class="mt-4 rounded-xl border border-line p-4"
   role="group"
   aria-label={t('admin.confirm')}

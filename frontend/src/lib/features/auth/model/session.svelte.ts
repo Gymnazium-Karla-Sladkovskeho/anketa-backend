@@ -2,22 +2,33 @@ import { clearAccessToken } from '$lib/core/api';
 import type { User } from './types';
 
 /**
- * Session and access token are held in memory and lost on reload.
+ * In-memory session and access token, lost on reload.
  * `expired` is set when the backend rejects the token; the user stays on the
  * page and SessionExpiredDialog asks for the password again.
  */
-export const session = $state<{ user: User | null; expired: boolean }>({
-  user: null,
-  expired: false
-});
+class Session {
+  user = $state<User | null>(null);
+  expired = $state(false);
 
-export function logout() {
-  clearAccessToken();
-  session.user = null;
-  session.expired = false;
+  signIn(user: User) {
+    this.user = user;
+    this.expired = false;
+  }
+
+  signOut() {
+    clearAccessToken();
+    this.user = null;
+    this.expired = false;
+  }
+
+  /** Keeps the page and its unsaved input; the sign-in dialog takes over. */
+  expire() {
+    if (this.user) this.expired = true;
+  }
+
+  markPasswordChanged() {
+    if (this.user) this.user.mustChangePassword = false;
+  }
 }
 
-/** Keeps the page and its unsaved input; the sign-in dialog takes over. */
-export function expireSession() {
-  if (session.user) session.expired = true;
-}
+export const session = new Session();
