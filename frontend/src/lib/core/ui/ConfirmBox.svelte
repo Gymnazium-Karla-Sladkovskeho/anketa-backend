@@ -1,6 +1,5 @@
 <script lang="ts">
   import { t } from '$lib/core/i18n/index.svelte';
-  import { confirmFocus } from '../utils/focus';
   import Button from './Button.svelte';
 
   let {
@@ -18,9 +17,26 @@
     onconfirm: () => void;
     oncancel: () => void;
   } = $props();
+
+  /** Starts on the safe choice and returns focus to the opener when the box is removed. */
+  function confirmFocus(node: HTMLElement) {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusCancel = () => {
+      if (node.isConnected) node.querySelector<HTMLElement>('[data-cancel]')?.focus();
+    };
+    focusCancel();
+    // The action can run before the confirmation buttons are mounted.
+    queueMicrotask(focusCancel);
+    return {
+      destroy() {
+        setTimeout(() => {
+          if (document.activeElement === document.body && opener?.isConnected) opener.focus();
+        });
+      }
+    };
+  }
 </script>
 
-<!-- Start on the safe choice; when the box goes away, the action returns focus to its opener. -->
 <div
   use:confirmFocus
   class="mt-4 rounded-xl border border-line p-4"

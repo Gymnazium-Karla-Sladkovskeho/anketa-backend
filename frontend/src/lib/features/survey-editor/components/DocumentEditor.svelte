@@ -6,7 +6,8 @@
   import { t } from '$lib/core/i18n/index.svelte';
   import type { MessageKey } from '$lib/core/i18n/index.svelte';
   import { Button, FieldError, Notice } from '$lib/core/ui';
-  import { createFieldFocus, focusOnMount } from '$lib/core/utils';
+  import { focusOnMount } from '$lib/core/utils';
+  import { createFieldFocus } from '../model/field-focus';
   import {
     draftQuestion,
     invalidQuestionFields,
