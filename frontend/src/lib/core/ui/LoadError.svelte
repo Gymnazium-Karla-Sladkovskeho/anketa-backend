@@ -5,8 +5,7 @@
 
   /**
    * One way to report a failed load on every screen. `status` is the HTTP status (0 when the
-   * request never got an answer). Retrying reruns the page loaders unless `onretry` is given,
-   * e.g. for screens that load in onMount.
+   * request never got an answer). Retrying reruns the page loaders unless `onretry` is given.
    */
   let {
     status,
@@ -34,6 +33,6 @@
     <p role="alert">{t('load.forbidden')}</p>
   {:else}
     <p role="alert">{t('load.failed')}</p>
-    <Button class="mt-3" aria-disabled={retrying} onclick={retry}>{t('load.retry')}</Button>
+    <Button class="mt-3" disabled={retrying} onclick={retry}>{t('load.retry')}</Button>
   {/if}
 </div>

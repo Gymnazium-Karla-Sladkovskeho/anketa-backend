@@ -1,12 +1,12 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { DashboardShell, WorkspaceNav } from '$lib/core/ui';
-  import { session, logout } from '$lib/features/auth';
+  import { session } from '$lib/features/auth';
 
   let { children } = $props();
 
   function handleLogout() {
-    logout();
+    session.signOut();
     void goto('/login');
   }
 </script>

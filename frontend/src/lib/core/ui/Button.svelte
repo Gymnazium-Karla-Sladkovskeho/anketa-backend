@@ -1,12 +1,14 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { HTMLButtonAttributes } from 'svelte/elements';
+  import type { HTMLAttributes } from 'svelte/elements';
 
   type Variant = 'primary' | 'secondary' | 'danger' | 'text' | 'ink';
-  type Props = HTMLButtonAttributes & {
+  type Props = HTMLAttributes<HTMLElement> & {
     variant?: Variant;
     /** Renders a link styled as a button. */
     href?: string;
+    type?: 'button' | 'submit' | 'reset';
+    disabled?: boolean;
     children: Snippet;
   };
 
@@ -14,6 +16,7 @@
     variant = 'secondary',
     href,
     type = 'button',
+    disabled = false,
     class: className = '',
     children,
     ...rest
@@ -38,7 +41,7 @@
 </script>
 
 {#if href}
-  <a {href} class={classes}>{@render children()}</a>
+  <a {href} class={classes} {...rest}>{@render children()}</a>
 {:else}
-  <button {type} class={classes} {...rest}>{@render children()}</button>
+  <button {type} {disabled} class={classes} {...rest}>{@render children()}</button>
 {/if}

@@ -8,7 +8,7 @@
   import { focusOnMount, passwordIssue } from '$lib/core/utils';
   import { changePassword } from '../api/auth.api';
   import { homeFor } from '../model/routes';
-  import { logout, session } from '../model/session.svelte';
+  import { session } from '../model/session.svelte';
 
   let password = $state('');
   let confirmation = $state('');
@@ -17,6 +17,8 @@
   let errorKey = $state<MessageKey | null>(null);
   let errorField = $state<'password' | 'confirmation' | null>(null);
   let expired = $state(false);
+  let passwordInput = $state<HTMLInputElement>();
+  let confirmationInput = $state<HTMLInputElement>();
 
   const requiresChange = $derived(session.user?.mustChangePassword === true);
   const home = $derived(session.user ? homeFor(session.user.role) : '/login');
@@ -31,12 +33,17 @@
   }
 
   function showExpired() {
-    logout();
+    session.signOut();
     expired = true;
     password = '';
     confirmation = '';
     errorKey = 'password.expired';
     status = 'error';
+  }
+
+  async function focusField(field: 'password' | 'confirmation') {
+    await tick();
+    (field === 'password' ? passwordInput : confirmationInput)?.focus();
   }
 
   async function handleSubmit(event: SubmitEvent) {
@@ -50,6 +57,7 @@
       status = 'error';
       errorField = problem.field;
       errorKey = problem.key;
+      await focusField(problem.field);
       return;
     }
     if (!session.user) return showExpired();
@@ -67,13 +75,12 @@
       const rejected = error instanceof ApiError && error.status === 400;
       errorKey = rejected ? 'password.rejected' : 'password.failed';
       // The disabled fieldset dropped focus; put it back on the field to retry.
-      await tick();
-      document.getElementById('new-password')?.focus();
+      await focusField('password');
     }
   }
 
   function signOut() {
-    logout();
+    session.signOut();
     void goto('/login');
   }
 
@@ -138,6 +145,7 @@
             class={input}
             type={visible ? 'text' : 'password'}
             autocomplete="new-password"
+            bind:this={passwordInput}
             bind:value={password}
             aria-describedby={errorField === 'password'
               ? 'password-rules password-error'
@@ -158,6 +166,7 @@
             class={input}
             type={visible ? 'text' : 'password'}
             autocomplete="new-password"
+            bind:this={confirmationInput}
             bind:value={confirmation}
             aria-describedby={errorField === 'confirmation' ? 'password-error' : undefined}
             aria-invalid={errorField === 'confirmation' || undefined}

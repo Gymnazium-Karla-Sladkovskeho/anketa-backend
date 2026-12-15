@@ -8,11 +8,13 @@
     question = $bindable(),
     index,
     showValidation = false,
+    registerField,
     onremove
   }: {
     question: DraftQuestion;
     index: number;
     showValidation?: boolean;
+    registerField: (node: HTMLElement, key: string) => void | { destroy(): void };
     onremove: () => void;
   } = $props();
 
@@ -50,6 +52,7 @@
     class="field"
     required
     readonly={question.locked}
+    use:registerField={`title-${question.key}`}
     bind:value={question.name}
     aria-invalid={titleMissing || undefined}
     aria-describedby={titleMissing ? `error-title-${question.key}` : undefined}
@@ -86,6 +89,7 @@
             class="field"
             required
             readonly={question.locked}
+            use:registerField={`choice-${choice.key}`}
             placeholder={`${t('editor.option')} ${choiceIndex + 1}`}
             bind:value={choice.name}
             aria-invalid={choiceMissing || undefined}
@@ -107,13 +111,15 @@
         {/if}
       {/each}
       {#if !question.locked}
-        <Button
-          id={`add-choice-${question.key}`}
-          variant="text"
-          onclick={() => question.choices.push({ key: newKey(), name: '' })}
-        >
-          ＋ {t('editor.addOption')}
-        </Button>
+        <span use:registerField={`add-choice-${question.key}`} class="inline-flex">
+          <Button
+            id={`add-choice-${question.key}`}
+            variant="text"
+            onclick={() => question.choices.push({ key: newKey(), name: '' })}
+          >
+            ＋ {t('editor.addOption')}
+          </Button>
+        </span>
       {/if}
     </div>
   {:else if question.type === 'NUMERIC'}

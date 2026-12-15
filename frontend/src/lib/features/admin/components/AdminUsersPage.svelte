@@ -1,7 +1,13 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
-  import { ApiError, statusOf } from '$lib/core/api';
-  import type { GeneratedCredentials, Student, Teacher } from '$lib/core/api/contracts';
+  import { tick } from 'svelte';
+  import { invalidateAll } from '$app/navigation';
+  import { ApiError } from '$lib/core/api';
+  import type {
+    GeneratedCredentials,
+    SchoolClass,
+    Student,
+    Teacher
+  } from '$lib/core/api/contracts';
   import { t } from '$lib/core/i18n/index.svelte';
   import type { MessageKey } from '$lib/core/i18n/index.svelte';
   import { Button, ConfirmBox, LoadError, Notice, PageHeader } from '$lib/core/ui';
@@ -12,15 +18,23 @@
   type User = Student | Teacher;
   const PAGE_SIZE = 15;
 
-  // Directory (left column).
+  let {
+    classes,
+    students,
+    teachers,
+    failure = null
+  }: {
+    classes: SchoolClass[];
+    students: Student[];
+    teachers: Teacher[];
+    failure?: number | null;
+  } = $props();
+
+  // Directory (left column). Switching tabs reuses data loaded by the route.
   let kind = $state<Kind>('student');
-  let students = $state<Student[]>([]);
-  let teachers = $state<Teacher[]>([]);
   let search = $state('');
   let selectedClass = $state('');
   let listPage = $state(1);
-  let loading = $state(true);
-  let loadFailure = $state<number | null>(null);
   let directoryPanel: HTMLElement;
 
   // Editor or confirmation (right column).
@@ -29,7 +43,8 @@
   let confirming = $state<{ action: 'delete' | 'reset'; kind: Kind; user: User } | null>(null);
   let form = $state({ username: '', name: '', lastname: '', className: '', active: true });
   let editorPanel: HTMLElement;
-  let opener: HTMLElement | null = null;
+  let nameField = $state<HTMLInputElement>();
+  let openerElement: HTMLElement | null = null;
 
   // Feedback.
   let busy = $state(false);
@@ -37,6 +52,7 @@
   let message = $state<MessageKey | null>(null);
   let credentials = $state<GeneratedCredentials | null>(null);
 
+  const classNames = $derived([...new Set(classes.map((item) => item.name))].sort());
   const users = $derived<User[]>(kind === 'student' ? students : teachers);
   const rows = $derived(
     users.filter(
@@ -48,9 +64,6 @@
   const pageCount = $derived(Math.max(1, Math.ceil(rows.length / PAGE_SIZE)));
   const currentPage = $derived(Math.min(listPage, pageCount));
   const visibleRows = $derived(rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE));
-  const classes = $derived(
-    [...new Set(students.map((user) => user.class).filter((value) => !!value))].sort()
-  );
   const editorKind = $derived(editing?.kind ?? kind);
   const isError = $derived(
     message === 'admin.required' ||
@@ -59,32 +72,11 @@
       message === 'editor.expired'
   );
 
-  async function load() {
-    loading = true;
-    loadFailure = null;
-    try {
-      if (kind === 'student') {
-        const classList = await usersApi.classes();
-        students = classList.length ? await usersApi.students(classList.map((c) => c.name)) : [];
-      } else {
-        teachers = await usersApi.allTeachers();
-      }
-    } catch (error) {
-      loadFailure = statusOf(error);
-    } finally {
-      loading = false;
-    }
-  }
-
-  // Admin screens load in onMount, not +page.ts: paging, filters and retries reload in place.
-  onMount(load);
-
   function switchKind(next: Kind) {
     kind = next;
     listPage = 1;
     selectedClass = '';
     closeEditor();
-    void load();
   }
 
   async function changePage(value: number) {
@@ -95,14 +87,13 @@
   }
 
   /** Shows the editor panel and moves focus into it; focus returns to the opener on close. */
-  async function revealEditor() {
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  async function revealEditor(opener: HTMLElement | null = null) {
+    if (opener) openerElement = opener;
     editorOpen = true;
     await tick();
     editorPanel.scrollIntoView({ block: 'start' });
     // A confirmation focuses its own Cancel button.
-    if (!confirming)
-      editorPanel.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
+    if (!confirming) nameField?.focus({ preventScroll: true });
   }
 
   // A new search or class filter starts again from the first page.
@@ -126,15 +117,19 @@
   async function cancelEditor() {
     closeEditor();
     await tick();
-    opener?.focus();
+    openerElement?.focus();
   }
 
-  function newUser() {
+  function eventElement(event: MouseEvent): HTMLElement | null {
+    return event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  }
+
+  function newUser(event: MouseEvent) {
     closeEditor();
-    void revealEditor();
+    void revealEditor(eventElement(event));
   }
 
-  function edit(user: User) {
+  function edit(user: User, event: MouseEvent) {
     closeEditor();
     editing = { kind, id: user.id };
     form = {
@@ -146,19 +141,20 @@
     };
     actionFailed = false;
     message = null;
-    void revealEditor();
+    void revealEditor(eventElement(event));
   }
 
   function ask(event: MouseEvent, action: 'delete' | 'reset', user: User) {
     // Close the "more actions" menu before moving focus to the confirmation.
-    // Focus its toggle first: the clicked item is hidden with the menu and could not get focus
-    // back when the confirmation closes.
-    const menu = (event.currentTarget as HTMLElement).closest('details');
-    menu?.querySelector('summary')?.focus();
+    // Its summary is the stable element that can take focus back after the confirmation.
+    const menu =
+      event.currentTarget instanceof HTMLElement ? event.currentTarget.closest('details') : null;
+    const summary = menu?.querySelector<HTMLElement>('summary') ?? null;
+    summary?.focus();
     if (menu) menu.open = false;
     closeEditor();
     confirming = { action, kind, user };
-    void revealEditor();
+    void revealEditor(summary);
   }
 
   function formValid(type: Kind): boolean {
@@ -173,7 +169,7 @@
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    if (busy || loading || loadFailure !== null) return;
+    if (busy || failure !== null) return;
     const type = editorKind;
     if (!formValid(type)) {
       message = 'admin.required';
@@ -190,6 +186,7 @@
     credentials = null;
     const person = { name: form.name.trim(), lastname: form.lastname.trim() };
     const username = form.username.trim();
+
     try {
       if (editing && type === 'student') {
         await usersApi.updateStudent(editing.id, { ...person, class: form.className.trim() });
@@ -204,18 +201,21 @@
       } else {
         credentials = await usersApi.createTeacher({ ...person, username });
       }
-      message = 'admin.saved';
-      closeEditor();
-      await load();
-    } catch (e) {
+    } catch (error) {
       // 400 on create usually means the username is taken.
-      if (e instanceof ApiError && e.status === 400 && !editing)
+      if (error instanceof ApiError && error.status === 400 && !editing)
         message = 'admin.userCreateRejected';
-      else if (e instanceof ApiError && e.status === 401) message = 'editor.expired';
+      else if (error instanceof ApiError && error.status === 401) message = 'editor.expired';
       else actionFailed = true;
-    } finally {
       busy = false;
+      return;
     }
+
+    message = 'admin.saved';
+    closeEditor();
+    // The route loader refreshes the directory; local feedback and focus stay put.
+    await invalidateAll().catch(() => {});
+    busy = false;
   }
 
   async function confirmAction() {
@@ -225,6 +225,7 @@
     actionFailed = false;
     credentials = null;
     message = null;
+
     try {
       if (action === 'reset') {
         credentials = await usersApi.resetPassword(user.id);
@@ -232,14 +233,16 @@
         await usersApi.remove(targetKind, user.id);
         message = 'admin.deleted';
       }
-      closeEditor();
-      await load();
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) message = 'editor.expired';
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) message = 'editor.expired';
       else actionFailed = true;
-    } finally {
       busy = false;
+      return;
     }
+
+    closeEditor();
+    await invalidateAll().catch(() => {});
+    busy = false;
   }
 
   const card = 'min-w-0 rounded-2xl bg-surface p-4 sm:p-5';
@@ -259,8 +262,8 @@
     {#snippet actions()}
       <Button
         variant="primary"
-        disabled={busy || loading || loadFailure !== null}
-        onclick={newUser}
+        disabled={busy || failure !== null}
+        onclick={(event) => newUser(event)}
       >
         ＋ {t('admin.newUser')}
       </Button>
@@ -294,7 +297,7 @@
       <Button
         variant={kind === value ? 'primary' : 'secondary'}
         aria-pressed={kind === value}
-        disabled={busy || loading}
+        disabled={busy || failure !== null}
         onclick={() => switchKind(value)}
       >
         {t(key)}
@@ -302,8 +305,8 @@
     {/each}
   </div>
 
-  {#if loadFailure !== null}
-    <LoadError class="mb-4" status={loadFailure} onretry={load} />
+  {#if failure !== null}
+    <LoadError class="mb-4" status={failure} />
   {/if}
 
   <div
@@ -317,7 +320,7 @@
       class={card}
       tabindex="-1"
       aria-label={t(kind === 'student' ? 'admin.students' : 'admin.teachers')}
-      aria-busy={loading}
+      aria-busy={busy}
     >
       <label class={label}>
         {t('admin.search')}
@@ -328,16 +331,14 @@
           {t('admin.class')}
           <select class="mt-1.5 field" bind:value={() => selectedClass, setClass}>
             <option value="">{t('admin.allClasses')}</option>
-            {#each classes as value (value)}
+            {#each classNames as value (value)}
               <option>{value}</option>
             {/each}
           </select>
         </label>
       {/if}
 
-      {#if loading}
-        <p role="status">{t('admin.busy')}</p>
-      {:else if loadFailure === null}
+      {#if failure === null}
         <div class="flex flex-col gap-3">
           {#each visibleRows as user (user.id)}
             <article class="rounded-xl border border-line bg-panel p-4 text-panel-fg">
@@ -353,7 +354,9 @@
                   .join(' · ')}
               </p>
               <div class="mt-3 flex flex-wrap items-start gap-2.5">
-                <Button disabled={busy} onclick={() => edit(user)}>{t('admin.edit')}</Button>
+                <Button disabled={busy} onclick={(event) => edit(user, event)}>
+                  {t('admin.edit')}
+                </Button>
                 <details class="group">
                   <summary
                     class="inline-flex min-h-11 list-none items-center gap-1 px-2 text-sm font-semibold after:content-['▾'] group-open:after:content-['▴'] [&::-webkit-details-marker]:hidden"
@@ -422,10 +425,16 @@
           {t(editorKind === 'student' ? 'admin.students' : 'admin.teachers')}
         </h2>
         <form onsubmit={save} novalidate>
-          <fieldset class="min-w-0" disabled={busy || loading || loadFailure !== null}>
+          <fieldset class="min-w-0" disabled={busy || failure !== null}>
             <label class={label}>
               {t('admin.name')}
-              <input class="mt-1.5 field" required maxlength={256} bind:value={form.name} />
+              <input
+                class="mt-1.5 field"
+                required
+                maxlength={256}
+                bind:this={nameField}
+                bind:value={form.name}
+              />
             </label>
             <label class={label}>
               {t('admin.lastname')}
@@ -457,7 +466,7 @@
                 />
               </label>
               <datalist id="known-classes">
-                {#each classes as value (value)}<option {value}></option>{/each}
+                {#each classNames as value (value)}<option {value}></option>{/each}
               </datalist>
             {/if}
             {#if editing && editorKind === 'teacher'}

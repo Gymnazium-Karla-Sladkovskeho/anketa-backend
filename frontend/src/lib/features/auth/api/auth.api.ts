@@ -54,7 +54,6 @@ export async function login(credentials: Credentials): Promise<User> {
 }
 
 export async function changePassword(password: string): Promise<void> {
-  const user = session.user;
   await api('/auth/password', { method: 'PATCH', body: JSON.stringify({ password }) });
-  if (user && session.user === user) user.mustChangePassword = false;
+  if (session.user) session.markPasswordChanged();
 }
