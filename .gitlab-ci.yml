@@ -25,13 +25,12 @@ blackbox-api:
     - name: postgres:18
       alias: postgres
   variables:
-    # For the postgres service container, which cannot read files from the
-    # repo. Throwaway CI database: any password is accepted ("trust").
-    # Everything else comes from backend/blackbox/test.env.
-    POSTGRES_USER: user
+    # Read by the postgres service container, which cannot see repo files.
+    # Throwaway CI database: no password needed ("trust").
+    # Everything else comes from .env and backend/blackbox/test.env.
     POSTGRES_HOST_AUTH_METHOD: trust
   before_script:
-    - set -a; . backend/blackbox/test.env; set +a
+    - set -a; . ./.env; . backend/blackbox/test.env; set +a
     - export DEBIAN_FRONTEND=noninteractive
     - apt-get update -qq > /dev/null
     - apt-get install -y -qq curl ca-certificates postgresql-client > /dev/null
@@ -39,6 +38,7 @@ blackbox-api:
     - apt-get install -y -qq /tmp/hurl.deb > /dev/null
   script:
     - cd backend
+    - createuser -h "$POSTGRES_HOST" -U postgres --superuser "$POSTGRES_USER"
     - createdb -h "$POSTGRES_HOST" -U "$POSTGRES_USER" "$POSTGRES_DB"
     - ./gradlew run -Penv=test > ../backend.log 2>&1 &
     # Wait for the backend (cold Gradle build), up to 60 x 4 s.
