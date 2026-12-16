@@ -11,7 +11,6 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 # Same layering as the app: shared repo-root .env first, test.env overrides.
-# (tr strips CR — the shared .env may have CRLF line endings.)
 set -a
 # shellcheck source=../../.env
 source ../../.env
