@@ -47,3 +47,16 @@ INSERT INTO poll_creators (id) VALUES (2), (3);
 INSERT INTO admins (id) VALUES (2);
 
 INSERT INTO teachers (id, is_active) VALUES (3, true);
+
+-- Poll templates (ADR-0004). Ids follow insertion order thanks to RESTART IDENTITY:
+--   1 = global (created by admin 2), 2 = admin's personal, 3 = teacher 3's personal,
+--   4 = admin's personal with deliberately unreadable questions (as if edited by hand).
+-- Template 3 deliberately shares its name with the global one: personal and global
+-- names are independent.
+INSERT INTO poll_templates (poll_creators_id, name, is_global, questions) VALUES
+    (2, 'Hodnocení výuky', true,
+     '[{"type":"OPEN","name":"Co se ti líbilo?","mandatory":false},{"type":"CLOSE","name":"Tempo výuky","choices":[{"name":"pomalé"},{"name":"akorát"},{"name":"rychlé"}],"mandatory":true}]'),
+    (2, 'Adminova šablona', false, '[]'),
+    (3, 'Hodnocení výuky', false,
+     '[{"type":"NUMERIC","name":"Celková známka","mandatory":true}]'),
+    (2, 'Poškozená šablona', false, 'not json');
