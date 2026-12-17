@@ -19,6 +19,9 @@ completely disconnected from the Gradle build — no hurl/psql logic lives in
   It reads the same `test.env` + repo-root `.env`, so there is one source of
   truth for the test environment. It refuses to run against any database not
   named `gykas_test`.
+- `vars.env` defines `rootUrl=http://localhost:8081` for root-level routes
+  (e.g. the smoke test) and `baseUrl=http://localhost:8081/api` for API routes,
+  matching the backend's `/api` mount.
 
 ## Prerequisites
 
