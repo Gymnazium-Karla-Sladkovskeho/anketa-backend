@@ -44,10 +44,8 @@ class TeacherService(
     suspend fun delete(id: Int): Boolean {
         teacherRepository.findById(id) ?: return false
 
-        require(teacherRepository.delete(id))
-        require(pollCreatorRepository.delete(id))
-        require(userRepository.delete(id))
-
-        return true
+        // One transaction in the repository: separate deletes used to leave a half-deleted
+        // account behind when a later step failed.
+        return teacherRepository.delete(id)
     }
 }
