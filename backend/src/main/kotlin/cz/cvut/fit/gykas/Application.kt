@@ -6,10 +6,10 @@ import cz.cvut.fit.gykas.core.plugins.configureRouting
 import cz.cvut.fit.gykas.core.plugins.configureSecurity
 import cz.cvut.fit.gykas.core.plugins.configureSerialization
 import cz.cvut.fit.gykas.core.plugins.configureStatusPages
-import cz.cvut.fit.gykas.features.auth.infrastructure.UserRepositoryImpl
 import cz.cvut.fit.gykas.features.auth.application.AuthService
 import cz.cvut.fit.gykas.features.auth.application.RoleService
 import cz.cvut.fit.gykas.features.auth.domain.UserRepository
+import cz.cvut.fit.gykas.features.auth.infrastructure.UserRepositoryImpl
 import cz.cvut.fit.gykas.features.auth.presentation.authModule
 import cz.cvut.fit.gykas.features.auth.presentation.loginModule
 import cz.cvut.fit.gykas.features.pollcreator.domain.PollCreatorRepository
@@ -22,6 +22,10 @@ import cz.cvut.fit.gykas.features.student.infrastructure.ClassRepositoryImpl
 import cz.cvut.fit.gykas.features.student.infrastructure.StudentRepositoryImpl
 import cz.cvut.fit.gykas.features.student.presentation.classModule
 import cz.cvut.fit.gykas.features.student.presentation.studentModule
+import cz.cvut.fit.gykas.features.studentlist.application.StudentListService
+import cz.cvut.fit.gykas.features.studentlist.domain.StudentListRepository
+import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentListRepositoryImpl
+import cz.cvut.fit.gykas.features.studentlist.presentation.studentListModule
 import cz.cvut.fit.gykas.features.teacher.application.TeacherService
 import cz.cvut.fit.gykas.features.teacher.domain.TeacherRepository
 import cz.cvut.fit.gykas.features.teacher.infrastructure.TeacherRepositoryImpl
@@ -38,27 +42,15 @@ fun Application.module() {
     dependencies {
         provide { ClassService(resolve()) }
         provide { RoleService(resolve()) }
-        provide {
-            StudentService(
-                resolve(),
-                resolve(),
-                resolve(),
-                resolve()
-            )
-        }
-        provide {
-            TeacherService(
-                resolve(),
-                resolve(),
-                resolve(),
-                resolve()
-            )
-        }
+        provide { StudentService(resolve(), resolve(), resolve(), resolve()) }
+        provide { StudentListService(resolve()) }
+        provide { TeacherService(resolve(), resolve(), resolve(), resolve()) }
         provide<TeacherRepository> { TeacherRepositoryImpl() }
         provide<PollCreatorRepository> { PollCreatorRepositoryImpl() }
         provide<UserRepository> { UserRepositoryImpl() }
         provide<ClassRepository> { ClassRepositoryImpl() }
         provide<StudentRepository> { StudentRepositoryImpl() }
+        provide<StudentListRepository> { StudentListRepositoryImpl() }
         provide { AuthService(resolve(), resolve(), resolve()) }
     }
 
@@ -70,6 +62,7 @@ fun Application.module() {
     val roleService: RoleService by dependencies
     val classService: ClassService by dependencies
     val studentService: StudentService by dependencies
+    val studentListService: StudentListService by dependencies
     val teacherService: TeacherService by dependencies
 
     routing {
@@ -82,24 +75,17 @@ fun Application.module() {
             route("/auth") {
                 loginModule(authService, roleService)
 
-                authenticate("auth") {
-                    authModule(authService)
-                }
+                authenticate("auth") { authModule(authService) }
             }
-            route("/class") {
-                authenticate("auth") {
-                    classModule(classService)
-                }
-            }
+            route("/class") { authenticate("auth") { classModule(classService) } }
             route("/student") {
-                authenticate("auth") {
-                    studentModule(studentService, authService)
-                }
+                authenticate("auth") { studentModule(studentService, authService) }
+            }
+            route("/student_list") {
+                authenticate("auth") { studentListModule(studentListService, authService) }
             }
             route("/teacher") {
-                authenticate("auth") {
-                    teacherModule(teacherService, authService)
-                }
+                authenticate("auth") { teacherModule(teacherService, authService) }
             }
         }
 
