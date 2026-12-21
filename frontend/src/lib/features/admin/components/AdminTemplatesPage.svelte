@@ -1,36 +1,24 @@
 <script lang="ts">
-  import { statusOf } from '$lib/core/api';
-  import { onMount } from 'svelte';
   import type { TemplateSummary } from '$lib/core/api/contracts';
   import { t } from '$lib/core/i18n/index.svelte';
   import { Button, ConfirmBox, LoadError, Notice, PageHeader, SearchField } from '$lib/core/ui';
   import { matchesSearch } from '$lib/core/utils';
   import { templatesApi } from '$lib/features/templates';
 
-  let templates = $state<TemplateSummary[]>([]);
+  let { templates, failure = null }: { templates: TemplateSummary[]; failure?: number | null } =
+    $props();
+
   let query = $state('');
-  let loading = $state(true);
-  let loadFailure = $state<number | null>(null);
+  let removed = $state<number[]>([]);
   let deleting = $state(false);
   let deleteFailed = $state(false);
   let confirming = $state<number | null>(null);
 
-  const visible = $derived(templates.filter((template) => matchesSearch(template.name, query)));
-
-  async function load() {
-    loading = true;
-    loadFailure = null;
-    try {
-      templates = await templatesApi.listGlobal();
-    } catch (error) {
-      loadFailure = statusOf(error);
-    } finally {
-      loading = false;
-    }
-  }
-
-  // Admin screens load in onMount, not +page.ts: paging, filters and retries reload in place.
-  onMount(load);
+  const visible = $derived(
+    templates.filter(
+      (template) => !removed.includes(template.id) && matchesSearch(template.name, query)
+    )
+  );
 
   async function remove(id: number) {
     if (deleting) return;
@@ -38,7 +26,7 @@
     deleteFailed = false;
     try {
       await templatesApi.remove(id, true);
-      templates = templates.filter((item) => item.id !== id);
+      removed.push(id);
       confirming = null;
     } catch {
       deleteFailed = true;
@@ -60,11 +48,9 @@
   {#if deleteFailed}<Notice tone="error" focus>{t('templates.deleteFailed')}</Notice>{/if}
   <SearchField class="mb-4" label={t('ui.searchTemplates')} bind:value={query} />
 
-  <section class="rounded-2xl bg-surface p-4 sm:p-5" aria-busy={loading}>
-    {#if loading}
-      <p role="status">{t('admin.busy')}</p>
-    {:else if loadFailure !== null}
-      <LoadError status={loadFailure} onretry={load} />
+  <section class="rounded-2xl bg-surface p-4 sm:p-5">
+    {#if failure !== null}
+      <LoadError status={failure} />
     {:else}
       <div class="flex flex-col gap-3">
         {#each visible as template (template.id)}

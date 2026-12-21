@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { t } from '$lib/core/i18n/index.svelte';
   import Button from './Button.svelte';
 
@@ -19,23 +18,27 @@
     oncancel: () => void;
   } = $props();
 
-  let box: HTMLElement;
-
-  // Start on the safe choice, so a stray Enter cannot confirm a deletion; when the box goes
-  // away, give focus back to whatever opened it.
-  onMount(() => {
+  /** Starts on the safe choice and returns focus to the opener when the box is removed. */
+  function confirmFocus(node: HTMLElement) {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    box.querySelector<HTMLElement>('[data-cancel]')?.focus();
-    return () => {
-      setTimeout(() => {
-        if (document.activeElement === document.body && opener?.isConnected) opener.focus();
-      });
+    const focusCancel = () => {
+      if (node.isConnected) node.querySelector<HTMLElement>('[data-cancel]')?.focus();
     };
-  });
+    focusCancel();
+    // The action can run before the confirmation buttons are mounted.
+    queueMicrotask(focusCancel);
+    return {
+      destroy() {
+        setTimeout(() => {
+          if (document.activeElement === document.body && opener?.isConnected) opener.focus();
+        });
+      }
+    };
+  }
 </script>
 
 <div
-  bind:this={box}
+  use:confirmFocus
   class="mt-4 rounded-xl border border-line p-4"
   role="group"
   aria-label={t('admin.confirm')}

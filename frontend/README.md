@@ -55,7 +55,7 @@ src/
 docs/api/                     # API contract notes and sources of truth
 ```
 
-Dependency direction: `routes → features → core`. Routes compose features and handle routing, loading and role layouts. Feature consumers import through the feature's `index.ts`; feature implementation details remain private. Reusable UI belongs in `core/ui`, including `Button`, `Notice`, `ConfirmBox`, `PageHeader`, `Brand` and `DashboardShell`. Feature folders contain `api/`, `components/` and `model/` only as needed.
+Dependency direction: `routes → features → core`. Routes compose features and handle routing, loading and role layouts. Route data is loaded in `+page.ts`; admin screens use `invalidateAll()` or local updates after mutations instead of duplicating fetch state in components. Feature consumers import through the feature's `index.ts`; feature implementation details remain private. Reusable UI belongs in `core/ui`, including `Button`, `Notice`, `ConfirmBox`, `PageHeader`, `Brand` and `DashboardShell`. DOM-only behaviour such as focus management and modal dialogs lives in Svelte actions in `core/utils/focus.ts`; the survey editor's field focus registry lives with that feature in `features/survey-editor/model/field-focus.ts`. Feature folders contain `api/`, `components/` and `model/` only as needed.
 
 User-facing interface text uses `t('key')` from `core/i18n`, with entries in both Czech and English. Styling uses Tailwind utility classes only; components have no `<style>` blocks. Colours live as theme tokens in `core/styles/app.css` (`bg-surface`, `text-panel-fg`, `bg-action`, …) and switch between light and dark through the `dark` class; the shared `field` utility styles inputs and selects.
 

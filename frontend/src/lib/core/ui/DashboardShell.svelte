@@ -37,7 +37,7 @@
     'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl p-2 text-sm hover:bg-toolbar';
 </script>
 
-<div class={['min-h-svh bg-page p-0 text-fg sm:p-5', dark && 'dark']}>
+<div class="min-h-svh bg-page p-0 text-fg sm:p-5" class:dark>
   <div class="mx-auto max-w-310">
     <header
       class="flex min-h-14 items-center justify-between gap-4 bg-surface px-3 py-2 sm:min-h-12 sm:rounded-xl sm:py-1.5"
