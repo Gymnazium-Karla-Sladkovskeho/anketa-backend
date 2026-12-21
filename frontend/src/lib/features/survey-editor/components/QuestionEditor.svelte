@@ -1,128 +1,130 @@
 <script lang="ts">
-  import { t } from '$lib/core/i18n/index.svelte';
-  import { Button, FieldError } from '$lib/core/ui';
-  import { newKey } from '../model/questions';
-  import type { DraftQuestion } from '../model/questions';
+  import PlusIcon from '@lucide/svelte/icons/plus';
+  import Trash2Icon from '@lucide/svelte/icons/trash-2';
+  import XIcon from '@lucide/svelte/icons/x';
+  import { Button } from '$lib/core/ui/button';
+  import * as Card from '$lib/core/ui/card';
+  import * as Field from '$lib/core/ui/field';
+  import { Input } from '$lib/core/ui/input';
+  import * as NativeSelect from '$lib/core/ui/native-select';
+  import { m } from '$lib/paraglide/messages';
+  import { newKey, type DraftQuestion } from '../model/questions';
 
+  // `question` is a reactive object owned by DocumentDraft; fields write straight into it.
   let {
     question = $bindable(),
     index,
-    showValidation = false,
-    registerField,
+    showErrors,
     onremove
   }: {
     question: DraftQuestion;
     index: number;
-    showValidation?: boolean;
-    registerField: (node: HTMLElement, key: string) => void | { destroy(): void };
+    showErrors: boolean;
     onremove: () => void;
   } = $props();
 
-  const titleMissing = $derived(showValidation && !question.name.trim());
-
-  function removeChoice(key: string) {
-    question.choices = question.choices.filter((choice) => choice.key !== key);
-  }
+  const number = $derived(index + 1);
+  const titleMissing = $derived(showErrors && !question.name.trim());
 </script>
 
-<section
-  class="rounded-2xl bg-panel p-4 text-panel-fg sm:p-5"
-  aria-label={`${t('editor.question')} ${index + 1}`}
->
-  <div class="mb-4 flex items-center justify-between gap-3 text-sm font-semibold">
-    <span>{t('editor.question')} {index + 1}</span>
-    {#if question.locked}
-      <span class="font-normal">{t('editor.fromGlobal')}</span>
-    {:else}
-      <Button
-        variant="danger"
-        aria-label={`${t('editor.removeQuestion')} ${index + 1}`}
-        onclick={onremove}
-      >
-        {t('editor.remove')}
-      </Button>
-    {/if}
-  </div>
+<Card.Root role="group" aria-label={`${m.editor_question()} ${number}`}>
+  <Card.Header>
+    <Card.Title class="flex min-h-9 items-center justify-between gap-3">
+      {m.editor_question()}
+      {number}
+      {#if question.locked}
+        <span class="text-sm font-normal text-muted-foreground">{m.editor_from_global()}</span>
+      {:else}
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`${m.editor_remove_question()} ${number}`}
+          title={m.editor_remove_question()}
+          onclick={onremove}
+        >
+          <Trash2Icon />
+        </Button>
+      {/if}
+    </Card.Title>
+  </Card.Header>
+  <Card.Content class="gap-4">
+    <div class="grid items-start gap-4 sm:grid-cols-[2fr_1fr]">
+      <Field.Field data-invalid={titleMissing}>
+        <Field.Label for={`title-${question.key}`}>{m.editor_question_text()}</Field.Label>
+        <Input
+          id={`title-${question.key}`}
+          required
+          maxlength={1000}
+          readonly={question.locked}
+          bind:value={question.name}
+          aria-invalid={titleMissing}
+          aria-describedby={titleMissing ? `title-${question.key}-error` : undefined}
+        />
+        {#if titleMissing}<Field.Error id={`title-${question.key}-error`}>
+            {m.ui_required_field()}
+          </Field.Error>{/if}
+      </Field.Field>
+      <Field.Field>
+        <Field.Label for={`type-${question.key}`}>{m.editor_question_type()}</Field.Label>
+        <NativeSelect.Root
+          id={`type-${question.key}`}
+          disabled={question.locked}
+          bind:value={question.type}
+        >
+          <NativeSelect.Option value="OPEN">{m.editor_open()}</NativeSelect.Option>
+          <NativeSelect.Option value="CLOSE">{m.editor_choice()}</NativeSelect.Option>
+          <NativeSelect.Option value="NUMERIC">{m.editor_numeric()}</NativeSelect.Option>
+        </NativeSelect.Root>
+      </Field.Field>
+    </div>
 
-  <label class="mt-3.5 mb-1.5 block text-sm" for={`title-${question.key}`}>
-    {t('editor.questionText')}
-  </label>
-  <input
-    id={`title-${question.key}`}
-    class="field"
-    required
-    readonly={question.locked}
-    use:registerField={`title-${question.key}`}
-    bind:value={question.name}
-    aria-invalid={titleMissing || undefined}
-    aria-describedby={titleMissing ? `error-title-${question.key}` : undefined}
-  />
-  {#if titleMissing}
-    <FieldError id={`error-title-${question.key}`}>{t('ui.requiredField')}</FieldError>
-  {/if}
-
-  <label class="mt-3.5 mb-1.5 block text-sm" for={`type-${question.key}`}>
-    {t('editor.questionType')}
-  </label>
-  <select
-    id={`type-${question.key}`}
-    class="field"
-    disabled={question.locked}
-    bind:value={question.type}
-  >
-    <option value="OPEN">{t('editor.open')}</option>
-    <option value="CLOSE">{t('editor.choice')}</option>
-    <option value="NUMERIC">{t('editor.numeric')}</option>
-  </select>
-
-  {#if question.type === 'CLOSE'}
-    <div class="mt-4">
-      {#each question.choices as choice, choiceIndex (choice.key)}
-        {@const choiceMissing = showValidation && !choice.name.trim()}
-        <div class="mb-2.5 flex items-center gap-2.5">
-          <label class="sr-only" for={`choice-${choice.key}`}>
-            {t('editor.option')}
-            {choiceIndex + 1}
-          </label>
-          <input
-            id={`choice-${choice.key}`}
-            class="field"
-            required
-            readonly={question.locked}
-            use:registerField={`choice-${choice.key}`}
-            placeholder={`${t('editor.option')} ${choiceIndex + 1}`}
-            bind:value={choice.name}
-            aria-invalid={choiceMissing || undefined}
-            aria-describedby={choiceMissing ? `error-choice-${choice.key}` : undefined}
-          />
-          {#if !question.locked}
-            <Button
-              variant="danger"
-              disabled={question.choices.length <= 1}
-              aria-label={`${t('editor.removeOption')} ${choiceIndex + 1}`}
-              onclick={() => removeChoice(choice.key)}
-            >
-              ×
-            </Button>
-          {/if}
-        </div>
-        {#if choiceMissing}
-          <FieldError id={`error-choice-${choice.key}`}>{t('ui.requiredField')}</FieldError>
-        {/if}
-      {/each}
-      {#if !question.locked}
-        <span use:registerField={`add-choice-${question.key}`} class="inline-flex">
+    {#if question.type === 'CLOSE'}
+      <div class="grid gap-2">
+        {#each question.choices as choice, choiceIndex (choice.key)}
+          {@const missing = showErrors && !choice.name.trim()}
+          {@const label = `${m.editor_option()} ${choiceIndex + 1}`}
+          <Field.Field data-invalid={missing} class="gap-1.5">
+            <div class="flex gap-2">
+              <Input
+                required
+                maxlength={200}
+                readonly={question.locked}
+                placeholder={label}
+                aria-label={label}
+                bind:value={choice.name}
+                aria-invalid={missing}
+                aria-describedby={missing ? `choice-${choice.key}-error` : undefined}
+              />
+              {#if !question.locked}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  disabled={question.choices.length <= 1}
+                  aria-label={`${m.editor_remove_option()} ${choiceIndex + 1}`}
+                  onclick={() => question.choices.splice(choiceIndex, 1)}
+                >
+                  <XIcon />
+                </Button>
+              {/if}
+            </div>
+            {#if missing}<Field.Error id={`choice-${choice.key}-error`}>
+                {m.ui_required_field()}
+              </Field.Error>{/if}
+          </Field.Field>
+        {/each}
+        {#if !question.locked}
           <Button
-            id={`add-choice-${question.key}`}
-            variant="text"
+            variant="ghost"
+            class="justify-self-start"
             onclick={() => question.choices.push({ key: newKey(), name: '' })}
           >
-            ＋ {t('editor.addOption')}
+            <PlusIcon />
+            {m.editor_add_option()}
           </Button>
-        </span>
-      {/if}
-    </div>
-  {:else if question.type === 'NUMERIC'}
-    <p class="mt-3 text-sm leading-relaxed">{t('editor.numericHint')}</p>
-  {/if}
-</section>
+        {/if}
+      </div>
+    {:else if question.type === 'NUMERIC'}
+      <p class="text-sm text-muted-foreground">{m.editor_numeric_hint()}</p>
+    {/if}
+  </Card.Content>
+</Card.Root>

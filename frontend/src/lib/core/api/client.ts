@@ -20,7 +20,7 @@ let unauthorizedHandler: (() => void) | null = null;
 
 /**
  * Called when a signed-in request is rejected with 401, e.g. after the token expired.
- * The app layout uses it to ask for the password again; core cannot import auth.
+ * The auth feature uses it to ask for the password again; core cannot import auth.
  */
 export function onUnauthorized(handler: () => void) {
   unauthorizedHandler = handler;

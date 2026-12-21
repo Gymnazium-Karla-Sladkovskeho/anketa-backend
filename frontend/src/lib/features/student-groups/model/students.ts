@@ -21,7 +21,7 @@ export function filterStudents(students: Student[], query: string, className: st
     (student) =>
       (!className || student.class === className) &&
       matchesSearch(
-        `${student.name} ${student.lastname} ${student.username ?? ''} ${student.class ?? ''}`,
+        `${student.name} ${student.lastname} ${student.username} ${student.class}`,
         query
       )
   );

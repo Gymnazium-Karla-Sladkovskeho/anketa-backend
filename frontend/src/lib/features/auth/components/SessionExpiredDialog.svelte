@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import { goto, invalidateAll } from '$app/navigation';
   import { ApiError } from '$lib/core/api';
-  import { t } from '$lib/core/i18n/index.svelte';
-  import type { MessageKey } from '$lib/core/i18n/index.svelte';
-  import { Button } from '$lib/core/ui';
-  import { modal } from '$lib/core/utils';
+  import { FormError } from '$lib/core/ui';
+  import { Button } from '$lib/core/ui/button';
+  import * as Dialog from '$lib/core/ui/dialog';
+  import * as Field from '$lib/core/ui/field';
+  import { Input } from '$lib/core/ui/input';
+  import { m } from '$lib/paraglide/messages';
   import { login } from '../api/auth.api';
   import { session } from '../model/session.svelte';
 
@@ -15,93 +16,81 @@
    */
   const open = $derived(session.expired && session.user !== null);
 
-  let username = $state('');
   let password = $state('');
   let busy = $state(false);
-  let errorKey = $state<MessageKey | null>(null);
-
-  $effect(() => {
-    if (open) {
-      username = untrack(() => session.user?.username ?? '');
-      password = '';
-      errorKey = null;
-    }
-  });
+  let error = $state<(() => string) | null>(null);
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (busy) return;
-    if (!username.trim() || !password) {
-      errorKey = 'login.empty';
+    if (busy || !session.user) return;
+    if (!password) {
+      error = m.login_empty;
       return;
     }
     busy = true;
-    errorKey = null;
+    error = null;
     try {
-      // The login field is read-only: only the same account can continue on this page,
-      // so its unsaved input never ends up under someone else's session.
-      const user = await login({ login: username.trim(), password });
+      // Only the same account can continue on this page, so its unsaved input never ends up
+      // under someone else's session.
+      const user = await login({ login: session.user.username, password });
       session.signIn(user);
-      if (user.mustChangePassword) await goto('/change-password');
+      password = '';
       // Reload page data that failed while the session was expired; form state is kept.
-      else await invalidateAll();
-    } catch (error) {
-      errorKey =
-        error instanceof ApiError && error.status === 401 ? 'login.failed' : 'login.unavailable';
+      await invalidateAll();
+    } catch (e) {
+      error = e instanceof ApiError && e.status === 401 ? m.login_failed : m.login_unavailable;
     } finally {
       busy = false;
     }
   }
 
   async function signOut() {
+    password = '';
+    error = null;
     session.signOut();
     await goto('/login');
   }
-
-  const label = 'mt-4 mb-1.5 block text-sm font-semibold';
 </script>
 
-<!-- Escape must not close it: without a valid session every request would fail. -->
-<dialog
-  use:modal={open}
-  class="m-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl bg-surface p-6 text-fg shadow-xl backdrop:bg-ink/60"
-  aria-labelledby="session-expired-title"
-  aria-describedby="session-expired-text"
-  oncancel={(event) => event.preventDefault()}
->
-  <h2 id="session-expired-title" class="text-lg font-semibold">{t('session.expiredTitle')}</h2>
-  <p id="session-expired-text" class="mt-2 text-sm leading-relaxed">
-    {t('session.expiredText')}
-  </p>
-
-  <form onsubmit={submit} novalidate>
-    <label class={label} for="session-username">{t('login.login')}</label>
-    <input
-      id="session-username"
-      class="field"
-      autocomplete="username"
-      readonly
-      bind:value={username}
-    />
-    <label class={label} for="session-password">{t('login.password')}</label>
-    <input
-      id="session-password"
-      class="field"
-      type="password"
-      autocomplete="current-password"
-      data-autofocus
-      bind:value={password}
-      aria-invalid={errorKey ? true : undefined}
-      aria-describedby={errorKey ? 'session-error' : undefined}
-    />
-    <p id="session-error" class="mt-2 min-h-5 text-sm text-danger-fg" role="alert">
-      {errorKey ? t(errorKey) : ''}
-    </p>
-    <div class="mt-3 flex flex-wrap gap-2">
-      <Button variant="primary" type="submit" aria-disabled={busy}>
-        {busy ? t('login.loading') : t('login.submit')}
-      </Button>
-      <Button variant="text" disabled={busy} onclick={signOut}>{t('session.signOut')}</Button>
-    </div>
-  </form>
-</dialog>
+<!-- It must not close by itself: without a valid session every request would fail. -->
+<Dialog.Root {open}>
+  <Dialog.Content
+    showCloseButton={false}
+    escapeKeydownBehavior="ignore"
+    interactOutsideBehavior="ignore"
+  >
+    <Dialog.Header>
+      <Dialog.Title>{m.session_expired_title()}</Dialog.Title>
+      <Dialog.Description>{m.session_expired_text()}</Dialog.Description>
+    </Dialog.Header>
+    <form class="grid gap-5" onsubmit={submit} novalidate>
+      <Field.Field>
+        <Field.Label for="session-username">{m.login_login()}</Field.Label>
+        <Input
+          id="session-username"
+          autocomplete="username"
+          readonly
+          value={session.user?.username}
+        />
+      </Field.Field>
+      <Field.Field>
+        <Field.Label for="session-password">{m.login_password()}</Field.Label>
+        <Input
+          id="session-password"
+          type="password"
+          autocomplete="current-password"
+          autofocus
+          bind:value={password}
+          aria-invalid={!!error}
+        />
+      </Field.Field>
+      <FormError text={error?.()} />
+      <Dialog.Footer>
+        <Button variant="outline" disabled={busy} onclick={signOut}>{m.session_sign_out()}</Button>
+        <Button type="submit" disabled={busy}>
+          {busy ? m.login_loading() : m.login_submit()}
+        </Button>
+      </Dialog.Footer>
+    </form>
+  </Dialog.Content>
+</Dialog.Root>

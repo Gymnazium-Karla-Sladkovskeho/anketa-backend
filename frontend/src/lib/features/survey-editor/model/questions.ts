@@ -52,18 +52,3 @@ export function questionsValid(questions: DraftQuestion[]): boolean {
     )
   );
 }
-
-/** Stable field IDs survive question/choice insertion and removal. */
-export function invalidQuestionFields(questions: DraftQuestion[]): string[] {
-  return questions.flatMap((question) => [
-    ...(!question.name.trim() ? [`title-${question.key}`] : []),
-    ...(question.type === 'CLOSE' && question.choices.length === 0
-      ? [`add-choice-${question.key}`]
-      : []),
-    ...(question.type === 'CLOSE'
-      ? question.choices
-          .filter((choice) => !choice.name.trim())
-          .map((choice) => `choice-${choice.key}`)
-      : [])
-  ]);
-}

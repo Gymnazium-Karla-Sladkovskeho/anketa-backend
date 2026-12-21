@@ -1,72 +1,62 @@
 <script lang="ts">
-  import { t } from '$lib/core/i18n/index.svelte';
   import type { Question } from '$lib/core/api/contracts';
+  import * as Card from '$lib/core/ui/card';
+  import { Label } from '$lib/core/ui/label';
+  import * as RadioGroup from '$lib/core/ui/radio-group';
+  import { Textarea } from '$lib/core/ui/textarea';
+  import { m } from '$lib/paraglide/messages';
 
   let { question, index }: { question: Question; index: number } = $props();
 
-  const ratings = [1, 2, 3, 4] as const;
-  const ratingLabel = (value: number) =>
-    value === 1
-      ? `1 — ${t('filling.disagree')}`
-      : value === 4
-        ? `4 — ${t('filling.agree')}`
-        : String(value);
+  const id = $props.id();
+  const ratings = ['1', '2', '3', '4'];
+
+  /** Read by screen readers; the ends of the scale also say what they mean. */
+  function ratingLabel(value: string) {
+    if (value === '1') return `1 – ${m.filling_disagree()}`;
+    if (value === '4') return `4 – ${m.filling_agree()}`;
+    return value;
+  }
 </script>
 
-<fieldset class="min-w-0 overflow-hidden rounded-md border border-control bg-white text-ink">
-  <legend
-    class="float-left w-full rounded-md border-b-2 border-control px-2 py-1.5 text-xs leading-snug font-semibold sm:px-3 sm:text-[0.85rem]"
-  >
-    {question.name}
-  </legend>
-
-  <div class={['clear-both min-h-34', question.type !== 'OPEN' && 'p-2.5 sm:px-4 sm:py-3']}>
+<Card.Root size="sm">
+  <Card.Header>
+    <Card.Title id={`${id}-title`} class="text-base! wrap-anywhere">
+      {index + 1}. {question.name}
+    </Card.Title>
+  </Card.Header>
+  <Card.Content>
     {#if question.type === 'OPEN'}
-      <label class="sr-only" for={`answer-${index}`}>{question.name}</label>
-      <textarea
-        id={`answer-${index}`}
-        class="block min-h-36 w-full resize-y rounded-b-md p-2.5 text-[0.8rem] placeholder:text-ink-soft sm:p-3 sm:text-[0.85rem]"
-        name={`answer-${index}`}
-        rows="5"
-        placeholder={t('filling.textPlaceholder')}></textarea>
+      <Textarea
+        class="min-h-28"
+        aria-labelledby={`${id}-title`}
+        placeholder={m.filling_text_placeholder()}
+      />
     {:else if question.type === 'CLOSE'}
-      {#each question.choices as choice, choiceIndex (choiceIndex)}
-        <label
-          class="flex cursor-pointer items-start gap-2 py-1 text-[0.8rem] leading-normal sm:text-[0.85rem]"
-        >
-          <input
-            class="mt-0.5 size-4 shrink-0 accent-ink"
-            type="radio"
-            name={`answer-${index}`}
-            value={choiceIndex}
-          />
-          <span>{choice.name}</span>
-        </label>
-      {/each}
+      <RadioGroup.Root aria-labelledby={`${id}-title`} class="gap-0">
+        {#each question.choices as choice, choiceIndex (choiceIndex)}
+          <Label class="min-h-9 cursor-pointer font-normal max-sm:min-h-11">
+            <RadioGroup.Item value={String(choiceIndex)} />
+            <span class="wrap-anywhere">{choice.name}</span>
+          </Label>
+        {/each}
+      </RadioGroup.Root>
     {:else}
       <!-- NUMERIC: a four-point agreement scale. -->
-      <div class="mt-5 grid grid-cols-4 gap-2">
+      <RadioGroup.Root aria-labelledby={`${id}-title`} class="grid-cols-4 gap-2">
         {#each ratings as value (value)}
-          <label class="cursor-pointer">
-            <input
-              class="peer sr-only"
-              type="radio"
-              name={`answer-${index}`}
-              {value}
-              aria-label={ratingLabel(value)}
-            />
-            <span
-              class="grid min-h-11 place-items-center rounded-md border border-control font-semibold peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink"
-            >
-              {value}
-            </span>
-          </label>
+          <Label
+            class="relative h-11 cursor-pointer justify-center rounded-md border border-input bg-field has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-data-checked:border-primary has-data-checked:bg-primary has-data-checked:text-primary-foreground"
+          >
+            <RadioGroup.Item {value} class="absolute opacity-0" aria-label={ratingLabel(value)} />
+            {value}
+          </Label>
         {/each}
-      </div>
-      <div class="mt-2 flex justify-between gap-2 text-[0.8rem]" aria-hidden="true">
-        <span>{t('filling.disagree')}</span>
-        <span>{t('filling.agree')}</span>
+      </RadioGroup.Root>
+      <div class="flex justify-between text-sm text-muted-foreground" aria-hidden="true">
+        <span>{m.filling_disagree()}</span>
+        <span>{m.filling_agree()}</span>
       </div>
     {/if}
-  </div>
-</fieldset>
+  </Card.Content>
+</Card.Root>

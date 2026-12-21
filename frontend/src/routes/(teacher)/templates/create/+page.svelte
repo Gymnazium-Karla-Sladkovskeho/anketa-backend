@@ -1,6 +1,11 @@
 <script lang="ts">
-  import { DocumentEditor } from '$lib/features/survey-editor';
+  import { TemplateEditor } from '$lib/features/survey-editor';
   import { templatesApi } from '$lib/features/templates';
+
+  let { data } = $props();
 </script>
 
-<DocumentEditor mode="template" onsave={(document) => templatesApi.create(document)} />
+<TemplateEditor
+  returnHref={data.global ? '/templates?tab=global' : '/templates'}
+  onsave={(document) => templatesApi.create(document, data.global)}
+/>

@@ -1,22 +1,32 @@
-import { clearAccessToken } from '$lib/core/api';
+import { clearAccessToken, getAccessToken, onUnauthorized } from '$lib/core/api';
 import type { User } from './types';
 
+const STORAGE_KEY = 'user';
+
+/** The user stored next to the access token, as long as the token is still valid. */
+function restoreUser(): User | null {
+  const saved = getAccessToken() && sessionStorage.getItem(STORAGE_KEY);
+  return saved ? JSON.parse(saved) : null;
+}
+
 /**
- * In-memory session and access token, lost on reload.
+ * The signed-in user. A reload restores the session, closing the tab ends it.
  * `expired` is set when the backend rejects the token; the user stays on the
  * page and SessionExpiredDialog asks for the password again.
  */
 class Session {
-  user = $state<User | null>(null);
+  user = $state<User | null>(restoreUser());
   expired = $state(false);
 
   signIn(user: User) {
     this.user = user;
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(user));
     this.expired = false;
   }
 
   signOut() {
     clearAccessToken();
+    sessionStorage.removeItem(STORAGE_KEY);
     this.user = null;
     this.expired = false;
   }
@@ -25,10 +35,10 @@ class Session {
   expire() {
     if (this.user) this.expired = true;
   }
-
-  markPasswordChanged() {
-    if (this.user) this.user.mustChangePassword = false;
-  }
 }
 
 export const session = new Session();
+
+// Registered here, not in a component: after a reload the first page data is requested
+// before any component exists.
+onUnauthorized(() => session.expire());

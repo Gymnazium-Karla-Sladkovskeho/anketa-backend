@@ -1,3 +1,3 @@
-export { default as AdminUsersPage } from './components/AdminUsersPage.svelte';
-export { default as AdminOverviewPage } from './components/AdminOverviewPage.svelte';
-export { default as AdminTemplatesPage } from './components/AdminTemplatesPage.svelte';
+export { default as ImportPage } from './components/ImportPage.svelte';
+export { default as OverviewPage } from './components/OverviewPage.svelte';
+export { default as UsersPage } from './components/UsersPage.svelte';

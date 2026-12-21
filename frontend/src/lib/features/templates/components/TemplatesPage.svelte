@@ -1,118 +1,154 @@
 <script lang="ts">
-  import { t } from '$lib/core/i18n/index.svelte';
-  import { Button, ConfirmBox, LoadError, Notice, PageHeader, SearchField } from '$lib/core/ui';
-  import { matchesSearch } from '$lib/core/utils';
-  import { templatesApi } from '../api/templates.api';
-  import type { TemplateSource } from '../api/templates.api';
+  import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
+  import PlusIcon from '@lucide/svelte/icons/plus';
+  import { toast } from 'svelte-sonner';
+  import { invalidateAll } from '$app/navigation';
+  import { page } from '$app/state';
+  import {
+    ConfirmDialog,
+    EmptyState,
+    LoadError,
+    ListRow,
+    PageHeader,
+    SearchField
+  } from '$lib/core/ui';
+  import { Button } from '$lib/core/ui/button';
+  import * as DropdownMenu from '$lib/core/ui/dropdown-menu';
+  import * as Tabs from '$lib/core/ui/tabs';
+  import { matchesSearch, setSearchParam } from '$lib/core/utils';
+  import { m } from '$lib/paraglide/messages';
+  import { templatesApi, type TemplateSource } from '../api/templates.api';
 
-  let { sources, failure = null }: { sources: TemplateSource[]; failure?: number | null } =
-    $props();
+  let {
+    sources,
+    failure = null,
+    canEditGlobal = false
+  }: { sources: TemplateSource[]; failure?: number | null; canEditGlobal?: boolean } = $props();
 
-  let query = $state('');
-  let removed = $state<number[]>([]);
-  let confirming = $state<number | null>(null);
-  let deleting = $state(false);
-  let result = $state<'deleted' | 'failed' | null>(null);
+  let search = $state('');
+  let deleteOpen = $state(false);
+  let deleting = $state<TemplateSource>();
 
-  // Deleted personal templates disappear at once; the list reloads on the next visit.
-  const visible = $derived(
+  // A new template is created in the scope of the open tab.
+  const scope = $derived(page.url.searchParams.get('tab') === 'global' ? 'global' : 'personal');
+  const scopes = [
+    { value: 'personal', label: m.templates_personal },
+    { value: 'global', label: m.templates_global }
+  ];
+  const inScope = (value: string) =>
     sources.filter(
-      (template) =>
-        matchesSearch(template.name, query) && (template.global || !removed.includes(template.id))
-    )
-  );
-  const columns = $derived([
-    {
-      global: false,
-      title: t('templates.personal'),
-      items: visible.filter((item) => !item.global)
-    },
-    { global: true, title: t('templates.global'), items: visible.filter((item) => item.global) }
-  ]);
+      (template) => template.global === (value === 'global') && matchesSearch(template.name, search)
+    );
+  const globalQuery = (global: boolean) => (global ? '?global=true' : '');
 
-  async function remove(id: number) {
-    if (deleting) return;
-    deleting = true;
-    result = null;
+  async function remove() {
+    if (!deleting) return;
     try {
-      await templatesApi.remove(id);
-      removed.push(id);
-      confirming = null;
-      result = 'deleted';
+      await templatesApi.remove(deleting.id, deleting.global);
+      toast.success(m.templates_deleted());
+      await invalidateAll();
     } catch {
-      result = 'failed';
-    } finally {
-      deleting = false;
+      toast.error(m.templates_delete_failed());
     }
   }
 </script>
 
-<svelte:head><title>{t('templates.title')} · Anketa GYKAS</title></svelte:head>
+<PageHeader
+  title={m.templates_title()}
+  hint={scope === 'global' ? m.admin_global_hint() : m.templates_personal_hint()}
+>
+  {#snippet actions()}
+    {#if failure === null && (scope === 'personal' || canEditGlobal)}
+      <Button href={`/templates/create${globalQuery(scope === 'global')}`}>
+        <PlusIcon />{m.editor_new_template()}
+      </Button>
+    {/if}
+  {/snippet}
+</PageHeader>
 
-<main class="my-6">
-  <PageHeader title={t('templates.title')}>
-    {#snippet actions()}
-      <Button variant="primary" href="/templates/create">＋ {t('editor.newTemplate')}</Button>
-    {/snippet}
-  </PageHeader>
-
-  {#if result === 'failed'}<Notice tone="error" focus>{t('templates.deleteFailed')}</Notice>{/if}
-  {#if result === 'deleted'}<Notice tone="success" focus>{t('templates.deleted')}</Notice>{/if}
-
-  {#if failure !== null}
-    <LoadError status={failure} />
-  {:else}
-    <SearchField class="mb-5" label={t('ui.searchTemplates')} bind:value={query} />
-
-    <div class="grid gap-6 sm:grid-cols-2">
-      {#each columns as column (column.global)}
-        <section
-          class="min-w-0 rounded-2xl bg-surface p-5"
-          aria-labelledby={`templates-${column.global}`}
-        >
-          <h2 id={`templates-${column.global}`} class="mb-4 text-sm font-semibold">
-            {column.title}
-          </h2>
-          <div class="flex flex-col gap-4">
-            {#each column.items as template (template.id)}
-              <article class="rounded-xl border border-line bg-panel p-4 text-panel-fg">
-                <h3 class="mb-4 font-medium wrap-anywhere">{template.name}</h3>
-                <div class="flex flex-wrap items-center gap-2.5">
-                  <Button href={`/surveys/create?template=${template.id}&global=${column.global}`}>
-                    {t('templates.use')}
-                  </Button>
-                  {#if !column.global}
-                    <Button href={`/templates/${template.id}/edit`}>{t('templates.edit')}</Button>
-                    <Button
-                      variant="danger"
-                      disabled={deleting}
-                      onclick={() => {
-                        confirming = template.id;
-                        result = null;
-                      }}
-                    >
-                      {t('templates.delete')}
-                    </Button>
-                  {/if}
-                </div>
-                {#if confirming === template.id && !column.global}
-                  <ConfirmBox
-                    message={t('templates.deleteConfirm')}
-                    confirmLabel={t(deleting ? 'templates.deleting' : 'templates.confirmDelete')}
-                    busy={deleting}
-                    onconfirm={() => remove(template.id)}
-                    oncancel={() => (confirming = null)}
-                  />
-                {/if}
-              </article>
-            {:else}
-              <p class="px-4 py-10 text-center text-sm">
-                {t(query ? 'admin.empty' : 'templates.empty')}
-              </p>
-            {/each}
-          </div>
-        </section>
-      {/each}
+{#if failure !== null}
+  <LoadError status={failure} />
+{:else}
+  <Tabs.Root value={scope} onValueChange={(value) => setSearchParam('tab', value)} class="gap-4">
+    <div class="flex flex-wrap gap-3">
+      <Tabs.List class="max-sm:w-full">
+        {#each scopes as { value, label } (value)}
+          <Tabs.Trigger {value}>{label()}</Tabs.Trigger>
+        {/each}
+      </Tabs.List>
+      <SearchField class="min-w-48 flex-1" label={m.ui_search_templates()} bind:value={search} />
     </div>
-  {/if}
-</main>
+
+    {#each scopes as { value } (value)}
+      {@const items = inScope(value)}
+      <Tabs.Content {value}>
+        {#if items.length === 0}
+          <EmptyState text={search ? m.admin_empty() : m.templates_empty()} />
+        {:else}
+          <ul class="grid gap-3">
+            {#each items as template (template.id)}
+              <ListRow title={template.name}>
+                {#snippet actions()}
+                  <Button
+                    variant="secondary"
+                    href={`/surveys/create?template=${template.id}&global=${template.global}`}
+                    aria-label={`${m.templates_use()}: ${template.name}`}
+                  >
+                    <span class="max-sm:hidden">{m.templates_use()}</span>
+                    <span class="sm:hidden">{m.templates_use_short()}</span>
+                  </Button>
+                  {#if !template.global || canEditGlobal}
+                    <DropdownMenu.Root>
+                      <DropdownMenu.Trigger>
+                        {#snippet child({ props })}
+                          <Button
+                            {...props}
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`${m.admin_more_actions()}: ${template.name}`}
+                          >
+                            <EllipsisIcon />
+                          </Button>
+                        {/snippet}
+                      </DropdownMenu.Trigger>
+                      <DropdownMenu.Content align="end" class="w-44">
+                        <DropdownMenu.Item>
+                          {#snippet child({ props })}
+                            <a
+                              {...props}
+                              href={`/templates/${template.id}/edit${globalQuery(template.global)}`}
+                            >
+                              {m.admin_edit()}
+                            </a>
+                          {/snippet}
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Separator />
+                        <DropdownMenu.Item
+                          variant="destructive"
+                          onSelect={() => {
+                            deleting = template;
+                            deleteOpen = true;
+                          }}
+                        >
+                          {m.admin_delete()}
+                        </DropdownMenu.Item>
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Root>
+                  {/if}
+                {/snippet}
+              </ListRow>
+            {/each}
+          </ul>
+        {/if}
+      </Tabs.Content>
+    {/each}
+  </Tabs.Root>
+{/if}
+
+<ConfirmDialog
+  bind:open={deleteOpen}
+  title={deleting?.name ?? ''}
+  description={m.templates_delete_confirm()}
+  confirmLabel={m.admin_delete()}
+  onconfirm={remove}
+/>

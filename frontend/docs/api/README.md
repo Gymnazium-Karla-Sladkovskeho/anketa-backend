@@ -10,9 +10,10 @@ The frontend keeps no copy of the swagger file.
 
 | Feature | Backend state |
 | --- | --- |
-| Authentication | `POST /auth`, `GET /auth/me`, `PATCH /auth/password`. The backend profile currently omits the first-login password-change flag. |
+| Authentication | `POST /auth`, `GET /auth/me`, `PATCH /auth/password`. |
 | Users and classes | `GET /class`, student and teacher CRUD, and `POST /auth/password/{id}`. Creation requires `username`. Teacher list responses include `page`, `page_size`, `total_pages`, and `payload`. Password reset uses the global user ID. |
-| Student lists | The client calls `/student_list` with numeric student IDs in write payloads, as in `feat/student_list`; a delete answered with 400 means a survey still uses the list. The route works once that branch reaches `main`. |
-| Surveys, templates, results, PDF | Client routes follow the draft contract and depend on backend implementation. The PDF endpoint is expected to return `application/pdf`. |
+| Student lists | The client calls `/student_list` with numeric student IDs in write payloads; a delete answered with 400 means a survey still uses the list. |
+| Templates | `/template` and `/template/global` exist only in the backend branch `feat/templates` (ADR-0004 there). |
+| Surveys, results, PDF | Not in the backend yet. Client routes follow the draft contract. The PDF endpoint is expected to return `application/pdf`. |
 
 `NUMERIC` questions display four choices from 1 (`Nesouhlasím`) to 4 (`Souhlasím`). The selected value is an integer from 1 to 4 when submission is implemented. Response submission still requires an endpoint and complete payload contract, including anonymity and how answers identify questions.
