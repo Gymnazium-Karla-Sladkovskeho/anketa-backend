@@ -4,60 +4,176 @@ School survey application for Gymnázium Karla Sladkovského. The frontend is de
 
 ## Run locally
 
+You need Docker (running), Node.js 22.12 or newer and JDK 21.
+
+### Just looking at the frontend
+
+For backend developers and anyone who only wants to see the frontend:
+
+1. Start Docker. On macOS and Windows that is Docker Desktop; it may already run in the background with only an icon in the menu bar or the system tray.
+2. From the repository root, run `./frontend/dev/start.sh`. On Windows use Git Bash, or follow [Step by step](#step-by-step-windows-or-without-the-script).
+3. Open the address it prints, usually <http://localhost:5173>, and sign in as `admin`, `ucitel1` or `student1` with the password `test`. All demo accounts are listed in [Demo data](#demo-data).
+4. Ctrl+C stops everything.
+
+Users, classes and student lists work. Templates and surveys are not in the backend on `main` yet, so their screens say that the section is not available.
+
+### With the script (macOS, Linux, Git Bash on Windows)
+
+From the repository root:
+
 ```sh
-npm ci
-npm run dev
+./frontend/dev/start.sh
 ```
 
-Run the Kotlin backend first. The Vite proxy forwards `/api` to `http://localhost:8080` by default; to use another address, copy `.env.example` to `.env.local` and set `API_PROXY_TARGET`. Restart Vite after changing the environment. The frontend keeps the Bearer token in memory and requires a new sign-in on refresh.
+It starts the PostgreSQL container, the Kotlin backend and the frontend, whose address it prints at the end (usually <http://localhost:5173>). An empty database gets the demo data below. When another PostgreSQL already uses the port from `.env`, the container gets the next free one. Ctrl+C stops everything; the data stays for the next start.
+
+### Step by step (Windows, or without the script)
+
+Run each step in its own terminal, starting in the repository root. The commands are the same in PowerShell, cmd and bash, except where a Windows form is given.
+
+1. Database:
+
+   ```sh
+   docker compose up -d --wait postgres
+   ```
+
+2. Backend. Wait for `Responding at http://0.0.0.0:8080`; the first start downloads Gradle and takes a few minutes. It also creates the tables.
+
+   ```sh
+   cd backend
+   ./gradlew run
+   ```
+
+   On Windows the second command is `.\gradlew.bat run`.
+
+3. Demo data, only once, into an empty database (see [Demo data](#demo-data)):
+
+   ```sh
+   docker compose cp frontend/dev/demo-data.sql postgres:/tmp/demo-data.sql
+   docker compose exec postgres psql -U user -d gykasDB -v ON_ERROR_STOP=1 -f /tmp/demo-data.sql
+   ```
+
+   `user` and `gykasDB` are `POSTGRES_USER` and `POSTGRES_DB` from `.env`.
+
+4. Frontend, then open <http://localhost:5173>. `npm ci` is needed the first time and after `package-lock.json` changes.
+
+   ```sh
+   cd frontend
+   npm ci
+   npm run dev
+   ```
+
+To stop, press Ctrl+C in the backend and frontend terminals, then run `docker compose stop`. The data stays in the Docker volume.
+
+If another PostgreSQL already uses port 5432, start the container on a free port, here 5433, and use the same port every time. In step 1, depending on the shell:
+
+```sh
+POSTGRES_PORT=5433 docker compose up -d --wait postgres
+```
+
+```powershell
+$env:POSTGRES_PORT=5433; docker compose up -d --wait postgres
+```
+
+```bat
+set POSTGRES_PORT=5433 && docker compose up -d --wait postgres
+```
+
+In step 2, tell the backend the same port (on Windows `.\gradlew.bat` instead of `./gradlew`):
+
+```sh
+./gradlew run --args="-P:postgres.port=5433"
+```
+
+The Vite proxy forwards `/api` to `http://localhost:8080`. To use another backend address, copy `frontend/.env.example` to `frontend/.env.local`, set `API_PROXY_TARGET` and restart `npm run dev`. `start.sh` ignores that setting and always uses the backend it started. A forgotten `frontend/.env.local` is the usual reason why a manually started frontend talks to the wrong backend, so check it when sign-in fails.
+
+### Demo data
+
+`dev/demo-data.sql` fills a local database with an administrator, teachers, classes, students and student lists, all invented. The password of every account is `test`, so never load the file outside local development. `start.sh` loads it into an empty database; without the script use step 3 above.
+
+| Username | Account |
+| --- | --- |
+| `admin` | Administrator |
+| `ucitel1`, `ucitel2` | Teachers |
+| `ucitel3` | Deactivated teacher |
+| `student1` to `student20` | Students, five in each of the classes 1.A to 4.A |
+
+Existing data is kept. Loading the file again fails on the taken usernames and changes nothing.
 
 ## Current functionality
 
+The backend on `main` offers authentication, users, classes and student lists. Templates exist only in the backend branch `feat/templates`; surveys, responses, results and PDF are not implemented yet. Screens that need them call the routes from the draft Swagger and show that the section is not available.
+
 | Area | Implemented | Remaining |
 | --- | --- | --- |
-| Authentication | Login through `POST /auth` and `GET /auth/me`, logout, role guards, password-change screen | Session restoration and backend first-login flag |
-| Student home | Assigned surveys loaded from the API; active and closed sections | Submission/completion tracking |
+| Authentication | Login through `POST /auth` and `GET /auth/me`, logout, role guards, account page with password change, session kept across a refresh | Forced password change at the first sign-in (needs a backend flag) |
+| Student home | Open surveys assigned to the student, nearest deadline first, with a warning when three or fewer days remain | Submission/completion tracking |
 | Survey form | Responsive preview with text, single-choice, a four-point agreement scale | Sending and storing responses |
-| Teacher home | Own survey list, create, author detail, closing-date change/reopening, confirmed deletion and PDF entry point | Real-backend participant assignment and response charts |
+| Teacher home | Own surveys in active, scheduled and closed tabs, search, create, author detail, closing-date change/reopening, confirmed deletion and PDF entry point | Real-backend participant assignment and response charts |
 | Templates | Personal and administrator global template CRUD; global templates usable for surveys | Backend integration verification |
 | Student groups | Teacher/admin group CRUD, class and name filters, bulk selection and membership editing | Updating participants of existing surveys |
-| Users | Administrator student/teacher CRUD, teacher activation, password reset, generated credentials | Backend integration verification; users without a class are not returned by the class-filtered directory |
+| Users | Administrator student/teacher CRUD, teacher activation, password reset, generated credentials; CSV import page without function | CSV import (no backend endpoint yet); backend integration verification |
 | Results and PDF | Author-only results entry point and backend PDF download with optional separately confirmed deletion | Charts, responses UI, aggregation and a running backend PDF endpoint |
 
 
-Inactive teacher surveys have an opening date in the future. They are scheduled surveys, not editable drafts. Closed surveys are determined by their closing date; this does not indicate whether a student submitted a response.
+Scheduled surveys have an opening date in the future; they are not editable drafts. Closed surveys are determined by their closing date; this does not indicate whether a student submitted a response.
 
 ## Interface
 
-- Czech by default, with an English language switch. Survey content stays in the language supplied by the API.
-- Student and teacher screens use the system theme initially; the theme button manually switches between light and dark. The shared selection survives navigation between teacher and administrator layouts and resets on reload.
-- Login uses the supplied SVG wordmark and bell; the bell is also the browser favicon. The formula background is shown on wide screens only.
-- Student sections stack and can collapse on mobile. Teacher sections stack, with the add-survey button above them on mobile and centered below them on desktop.
-- Survey panels grow with their content. There is no internal list scrollbar or UI pagination; the page scrolls. The student list fetches all API pages. Teacher panels have equal heights within the desktop grid.
+- The Bearer token and the signed-in user are kept in `sessionStorage`: a page refresh keeps the session, closing the tab or signing out ends it.
+- Czech by default, with an English switch. The choice is remembered in the browser. Survey content stays in the language supplied by the API.
+- The theme follows the system until the user switches it; the choice is remembered in the browser.
+- Teachers and administrators have a side menu, which becomes a slide-out panel on phones. Students have no menu; their name in the header opens the account page.
+- The open tab of a list is part of the URL (`?tab=`), so the back button and links restore it.
+- Finished actions and failed deletions are reported by a short notification; form errors stay next to the form and the first invalid field gets focus.
+- Leaving a form with unsaved changes asks for confirmation.
 
 ## Stack and structure
 
-SvelteKit 2, Svelte 5 Runes, TypeScript in strict mode, Tailwind CSS v4 and Vite. Rendering is client-side only (`ssr = false`).
+SvelteKit 2, Svelte 5 Runes, TypeScript in strict mode, Tailwind CSS v4, [shadcn-svelte](https://www.shadcn-svelte.com/) and Vite. Rendering is client-side only (`ssr = false`).
 
 ```text
 src/
 ├── routes/
-│   ├── (public)/             # Login and student password change
+│   ├── (public)/             # Login
+│   ├── (account)/            # /account, all roles
 │   ├── (student)/            # /fill and /fill/[id]
-│   ├── (teacher)/            # /surveys, /surveys/..., /templates
+│   ├── (teacher)/            # /surveys, /surveys/..., /templates, /student-groups
 │   └── (admin)/              # /admin/...
 └── lib/
     ├── features/             # auth, surveys, survey-editor, survey-filling,
     │                         # templates, users, admin, student-groups
-    ├── core/                 # api, constants, i18n, styles, ui, utils
+    ├── core/                 # api, i18n, styles, ui, utils
+    ├── paraglide/            # generated from messages/, not committed
     └── assets/               # SVG branding, favicon and login background
 
+messages/                     # cs.json and en.json interface texts
+dev/                          # start.sh and demo data for local development
 docs/api/                     # API contract notes and sources of truth
 ```
 
-Dependency direction: `routes → features → core`. Routes compose features and handle routing, loading and role layouts. Route data is loaded in `+page.ts`; admin screens use `invalidateAll()` or local updates after mutations instead of duplicating fetch state in components. Feature consumers import through the feature's `index.ts`; feature implementation details remain private. Reusable UI belongs in `core/ui`, including `Button`, `Notice`, `ConfirmBox`, `PageHeader`, `Brand` and `DashboardShell`. DOM-only behaviour such as focus management and modal dialogs lives in Svelte actions in `core/utils/focus.ts`; the survey editor's field focus registry lives with that feature in `features/survey-editor/model/field-focus.ts`. Feature folders contain `api/`, `components/` and `model/` only as needed.
+Dependency direction: `routes → features → core`. Routes compose features and handle routing, loading and role layouts. Route data is loaded in `+page.ts`; admin screens use `invalidateAll()` or local updates after mutations instead of duplicating fetch state in components. Feature consumers import through the feature's `index.ts`; feature implementation details remain private. Feature folders contain `api/`, `components/` and `model/` only as needed.
 
-User-facing interface text uses `t('key')` from `core/i18n`, with entries in both Czech and English. Styling uses Tailwind utility classes only; components have no `<style>` blocks. Colours live as theme tokens in `core/styles/app.css` (`bg-surface`, `text-panel-fg`, `bg-action`, …) and switch between light and dark through the `dark` class; the shared `field` utility styles inputs and selects.
+### UI components
+
+Subfolders of `core/ui` hold shadcn-svelte components. They are our source code, so they can be edited; add another one with `npx shadcn-svelte@latest add <name>` and check the diff before overwriting an existing one. Files directly in `core/ui` (`AppShell`, `PageHeader`, `ListRow`, `ConfirmDialog`, `LoadError`, …) are small composites built from them. Before writing a new component, check whether shadcn-svelte already has it.
+
+Styling uses Tailwind utility classes only; components have no `<style>` blocks. Colours are theme tokens in `core/styles/app.css` (`bg-card`, `text-muted-foreground`, `bg-primary`, …). They derive from one main and one accent hue, and the `dark` class switches them.
+
+### Interface texts
+
+Texts live in `messages/cs.json` and `messages/en.json` and are compiled by [Paraglide](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) into typed functions:
+
+```svelte
+<script lang="ts">
+  import { m } from '$lib/paraglide/messages';
+</script>
+
+<h1>{m.templates_title()}</h1>
+<p>{m.surveys_waiting({ count: 3 })}</p>
+```
+
+Add a key to both files. The dev server compiles changes by itself; `npm install` and `npm run check` do it too, and `npm run i18n` does it on demand. `core/i18n` makes the language a rune, so switching it does not reload the page: a reload would drop unsaved forms. For an error kept in state, store the function (`error = m.login_failed`) and call it in the template, so it follows the language.
 
 ## Roles and routes
 
@@ -66,17 +182,15 @@ Route groups do not appear in URLs. Their `+layout.ts` files check the user's ro
 | Routes | Roles | Screen state |
 | --- | --- | --- |
 | `/`, `/login` | Everyone | Landing and login |
-| `/change-password` | All signed-in users | New password, confirmation and password change through the API |
+| `/account` | All signed-in users | Password change |
 | `/fill`, `/fill/[id]` | Student | Survey list and form preview |
 | `/surveys` | Teacher, admin | Own survey list |
 | `/surveys/create` | Teacher, admin | Survey editor with template selection |
 | `/surveys/[id]` | Teacher, admin | Author detail, read-only questions, closing-date updates/reopening and confirmed deletion |
 | `/surveys/[id]/results` | Teacher, admin | Author-only PDF download; charts pending |
-| `/templates`, `/templates/create`, `/templates/[id]/edit` | Teacher, admin | Template list and personal template editor |
-| `/student-groups` | Teacher, admin | Student group management |
-| `/admin/groups` | Admin | Student group management |
-| `/admin/users`, `/admin/surveys-overview` | Admin | User CRUD, paginated global survey overview and questions |
-| `/admin/templates`, `/admin/templates/create`, `/admin/templates/[id]/edit` | Admin | Global template CRUD |
+| `/templates`, `/templates/create`, `/templates/[id]/edit` | Teacher, admin | Personal and global templates; only administrators edit global ones (`?global=true`) |
+| `/student-groups`, `/student-groups/create`, `/student-groups/[id]` | Teacher, admin | Student lists |
+| `/admin/users`, `/admin/users/import`, `/admin/surveys-overview` | Admin | User CRUD, CSV import preview, paginated global survey overview and questions |
 
 Frontend role guards control navigation. The backend must independently enforce authorization. The admin overview is intended to expose survey metadata, not other authors' results.
 
@@ -91,11 +205,3 @@ npm run build
 ```
 
 Verify API changes against a running Kotlin backend. See [API notes](docs/api/README.md) for backend coverage and limitations.
-
-## Workspace design
-
-Teacher and administrator pages share the `Button` variants (primary, secondary, text and danger), readable form labels, keyboard focus indicators and `Notice` success/error messages. Branding and the login presentation retain their existing typography; working pages use consistent sans-serif headings.
-
-Administrator navigation separates personal work from school management. At mobile widths it collapses behind a button showing the active section, supports Escape and closes on navigation. Creating/editing a user or opening a confirmation brings the editor into view; at narrow widths it appears above the user list. The user directory shows 15 filtered records per page. Survey question previews and student-group editors also appear above their lists on mobile. Teacher surveys and personal/global templates support accent-insensitive name search. Survey columns still grow with content and retain page scrolling, with a smaller empty minimum height.
-
-The survey/template editor marks missing titles/questions/choices next to their fields, marks invalid dates and missing participant selection, and focuses the first invalid field after submission. Saving as a template validates document content independently of dates and participants. Theme preference is held in a shared reactive module so layout transitions do not reset a manual choice; a fresh app load follows the system. The student survey submission preview and its controls were not changed by this workspace update.
