@@ -22,6 +22,15 @@ anonymous answer stays untraceable in code, database, logs and exports.
 | `documentation/dev/GITLAB.md` | Issue-first GitLab flow, branch names, commit format | before creating a branch or proposing a commit |
 | `documentation/dev/swagger.json`, `db.png`, `backend/scheme.sql` | Early **drafts**; they disagree with each other and with the code | as discussion input, never as the contract |
 
+## Agent skills and instructions
+
+- `AGENTS.md` is the single source of project instructions for every agent. Do not duplicate it in per-package agent files; `CLAUDE.md` only imports it for older Claude Code sessions that cannot load `AGENTS.md` directly.
+- Shared agent skills live in `.agents/skills/` at the repository root, so OpenCode, Codex, Cursor, GitHub Copilot and other Agent Skills clients find them whether started at the root or in a subdirectory. They follow the open Agent Skills format (`SKILL.md` with `name` and `description`, plus optional `references/`).
+- `.claude/skills/` contains copies of the same skills for Claude Code, which currently reads only `.claude/skills/`. Copies are used instead of symlinks so Windows checkouts work without enabling `git core.symlinks`.
+- Currently installed official Svelte skills (from `sveltejs/ai-tools`, pinned in `skills-lock.json`): `svelte-core-bestpractices` and `svelte-code-writer`. Keep `.agents/skills/` and `.claude/skills/` in sync when updating skills.
+- The Svelte MCP server is optional: `svelte-code-writer` invokes `npx -y @sveltejs/mcp` directly and works in any agent with shell access. Per-user MCP setup (for example the `@sveltejs/opencode` plugin or Claude's project `.mcp.json`) stays outside this repository unless the team agrees to share a project configuration.
+- Add package-specific instructions to the existing root `AGENTS.md` and `README.md` files; only add a nested `AGENTS.md` if a package genuinely needs rules that differ from the root. Skills that are useful across the project belong in the root `.agents/skills/`.
+
 ## Approval gate
 
 Actions that are irreversible or affect teammates need the user's explicit approval **in the current
