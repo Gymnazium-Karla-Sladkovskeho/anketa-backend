@@ -1,18 +1,7 @@
 package cz.cvut.fit.gykas.features.template.presentation.dto
 
-import cz.cvut.fit.gykas.features.question.domain.Question
 import cz.cvut.fit.gykas.features.template.domain.Template
 import cz.cvut.fit.gykas.features.template.domain.TemplateSummary
-import kotlinx.serialization.Serializable
-
-@Serializable
-data class TemplateRequest(val name: String, val questions: List<Question>)
-
-@Serializable
-data class TemplateResponse(val id: Int, val name: String, val questions: List<Question>)
-
-@Serializable
-data class TemplateSummaryResponse(val id: Int, val name: String)
 
 fun Template.toTemplateResponse() = TemplateResponse(id, name, questions)
 
