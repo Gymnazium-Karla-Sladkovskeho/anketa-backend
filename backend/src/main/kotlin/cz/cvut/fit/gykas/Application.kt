@@ -30,6 +30,10 @@ import cz.cvut.fit.gykas.features.teacher.application.TeacherService
 import cz.cvut.fit.gykas.features.teacher.domain.TeacherRepository
 import cz.cvut.fit.gykas.features.teacher.infrastructure.TeacherRepositoryImpl
 import cz.cvut.fit.gykas.features.teacher.presentation.teacherModule
+import cz.cvut.fit.gykas.features.template.application.TemplateService
+import cz.cvut.fit.gykas.features.template.domain.TemplateRepository
+import cz.cvut.fit.gykas.features.template.infrastructure.TemplateRepositoryImpl
+import cz.cvut.fit.gykas.features.template.presentation.templateModule
 import io.ktor.server.application.Application
 import io.ktor.server.auth.authenticate
 import io.ktor.server.plugins.di.*
@@ -45,7 +49,9 @@ fun Application.module() {
         provide { StudentService(resolve(), resolve(), resolve(), resolve()) }
         provide { StudentListService(resolve()) }
         provide { TeacherService(resolve(), resolve(), resolve(), resolve()) }
+        provide { TemplateService(resolve()) }
         provide<TeacherRepository> { TeacherRepositoryImpl() }
+        provide<TemplateRepository> { TemplateRepositoryImpl() }
         provide<PollCreatorRepository> { PollCreatorRepositoryImpl() }
         provide<UserRepository> { UserRepositoryImpl() }
         provide<ClassRepository> { ClassRepositoryImpl() }
@@ -64,6 +70,7 @@ fun Application.module() {
     val studentService: StudentService by dependencies
     val studentListService: StudentListService by dependencies
     val teacherService: TeacherService by dependencies
+    val templateService: TemplateService by dependencies
 
     routing {
         // API endpoints live under /api; the frontend calls this prefix.
@@ -86,6 +93,9 @@ fun Application.module() {
             }
             route("/teacher") {
                 authenticate("auth") { teacherModule(teacherService, authService) }
+            }
+            route("/template") {
+                authenticate("auth") { templateModule(templateService, authService) }
             }
         }
 
