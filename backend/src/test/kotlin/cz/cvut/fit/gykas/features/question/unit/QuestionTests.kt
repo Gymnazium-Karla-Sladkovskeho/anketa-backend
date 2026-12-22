@@ -16,7 +16,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class QuestionTests {
-    // Same settings as the API (core/plugins/Serialization.kt).
     @OptIn(ExperimentalSerializationApi::class)
     private val json = Json { namingStrategy = JsonNamingStrategy.SnakeCase }
 
@@ -80,7 +79,6 @@ class QuestionTests {
         assertNull(Question.Open("\ud800").normalized())
         assertNull(Question.Open("x\udc00").normalized())
         assertNull(Question.Close("Tempo", listOf(Choice("ok\u0007"))).normalized())
-        // A valid surrogate pair (emoji) is fine.
         assertEquals(Question.Open("Nálada 😀"), Question.Open("Nálada 😀").normalized())
     }
 

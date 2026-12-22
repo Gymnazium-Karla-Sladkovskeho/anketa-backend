@@ -43,9 +43,6 @@ class TeacherService(
 
     suspend fun delete(id: Int): Boolean {
         teacherRepository.findById(id) ?: return false
-
-        // One transaction in the repository: separate deletes used to leave a half-deleted
-        // account behind when a later step failed.
         return teacherRepository.delete(id)
     }
 }

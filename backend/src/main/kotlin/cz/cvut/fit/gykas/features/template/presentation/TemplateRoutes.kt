@@ -27,15 +27,6 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 
-/**
- * Personal templates under `/template`, global ones under `/template/global` (ADR-0004).
- *
- * - personal: any poll creator (teacher or admin), only their own templates;
- * - global: teachers and admins read, only admins write.
- *
- * A template outside the caller's scope, e.g. someone else's personal template or a global
- * one requested via `/template/{id}`, answers 404 so that its existence is not revealed.
- */
 fun Route.templateModule(templateService: TemplateService, authService: AuthService) {
     suspend fun RoutingContext.currentUserId(): Int? {
         val principal = call.principal<AuthUser>() ?: return null
@@ -87,7 +78,6 @@ fun Route.templateModule(templateService: TemplateService, authService: AuthServ
 
 private fun RoutingContext.pathId(): Int? = call.pathParameters["id"]?.toIntOrNull()
 
-/** The request body, or `null` when it is not a valid template JSON (unknown question type, …). */
 private suspend fun RoutingContext.receiveTemplateOrNull(): TemplateRequest? =
     try {
         call.receive<TemplateRequest>()
@@ -106,7 +96,6 @@ private suspend fun RoutingContext.getTemplate(service: TemplateService, scope: 
     val template = try {
         service.findById(scope, id)
     } catch (_: UnreadableTemplateException) {
-        // Logged by the repository; the client gets no stored content. PUT can repair it.
         return call.respond(HttpStatusCode.InternalServerError, "Template could not be read")
     } ?: return call.respond(HttpStatusCode.NotFound)
 

@@ -11,18 +11,10 @@ sealed interface TemplateWriteResult {
     data class Created(val template: Template) : TemplateWriteResult
     data object Updated : TemplateWriteResult
     data object NotFound : TemplateWriteResult
-
-    /** Bad name, too many or invalid questions. */
     data object Invalid : TemplateWriteResult
-
-    /** Another template in the same scope already has this name. */
     data object DuplicateName : TemplateWriteResult
 }
 
-/**
- * Personal and global templates share this logic; the [TemplateScope] keeps them apart.
- * Who may use which scope is decided by the routes.
- */
 class TemplateService(private val templateRepository: TemplateRepository) {
     suspend fun findAll(scope: TemplateScope) = templateRepository.findAll(scope)
 
@@ -36,45 +28,35 @@ class TemplateService(private val templateRepository: TemplateRepository) {
         name: String,
         questions: List<Question>,
     ): TemplateWriteResult {
-        val (normalizedName, normalizedQuestions) = normalize(name, questions)
-            ?: return TemplateWriteResult.Invalid
+        val input = validate(name, questions) ?: return TemplateWriteResult.Invalid
+        if (templateRepository.existsByName(scope, input.name)) return TemplateWriteResult.DuplicateName
 
-        if (templateRepository.existsByName(scope, normalizedName)) return TemplateWriteResult.DuplicateName
-
-        return TemplateWriteResult.Created(
-            templateRepository.create(scope, creatorId, normalizedName, normalizedQuestions)
-        )
+        return TemplateWriteResult.Created(templateRepository.create(scope, creatorId, input.name, input.questions))
     }
 
-    /**
-     * Never reads the stored questions, so a template whose questions became unreadable
-     * can still be repaired by overwriting them. The name check looks only into the
-     * caller's own scope, so it reveals nothing about templates outside it.
-     */
     suspend fun update(
         scope: TemplateScope,
         id: Int,
         name: String,
         questions: List<Question>,
     ): TemplateWriteResult {
-        val (normalizedName, normalizedQuestions) = normalize(name, questions)
-            ?: return TemplateWriteResult.Invalid
+        val input = validate(name, questions) ?: return TemplateWriteResult.Invalid
+        if (templateRepository.existsByName(scope, input.name, exceptId = id)) return TemplateWriteResult.DuplicateName
 
-        if (templateRepository.existsByName(scope, normalizedName, exceptId = id)) {
-            return TemplateWriteResult.DuplicateName
-        }
-
-        return if (templateRepository.update(scope, id, normalizedName, normalizedQuestions)) {
+        return if (templateRepository.update(scope, id, input.name, input.questions)) {
             TemplateWriteResult.Updated
         } else {
             TemplateWriteResult.NotFound
         }
     }
 
-    private fun normalize(name: String, questions: List<Question>): Pair<String, List<Question>>? {
-        val normalizedName = name.normalizedText(Template.MAX_NAME_LENGTH) ?: return null
+    private data class ValidInput(val name: String, val questions: List<Question>)
+
+    private fun validate(name: String, questions: List<Question>): ValidInput? {
         if (questions.size > Template.MAX_QUESTIONS) return null
-        val normalizedQuestions = questions.normalized() ?: return null
-        return normalizedName to normalizedQuestions
+        return ValidInput(
+            name = name.normalizedText(Template.MAX_NAME_LENGTH) ?: return null,
+            questions = questions.normalized() ?: return null,
+        )
     }
 }

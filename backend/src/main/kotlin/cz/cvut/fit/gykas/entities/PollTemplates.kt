@@ -9,12 +9,10 @@ import org.jetbrains.exposed.v1.dao.IntEntity
 import org.jetbrains.exposed.v1.dao.IntEntityClass
 
 object PollTemplates : IntIdTable("poll_templates", "id") {
-    /** Deleting the author deletes their templates (ADR-0004). */
     val pollCreator = reference("poll_creators_id", PollCreators, onDelete = ReferenceOption.CASCADE)
     val name = text("name")
     val isGlobal = bool("is_global")
 
-    /** The template's questions as a JSON array, in the API's question format (ADR-0004). */
     val questions = text("questions").default("[]")
 }
 

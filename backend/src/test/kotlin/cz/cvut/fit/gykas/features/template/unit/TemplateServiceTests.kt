@@ -52,7 +52,6 @@ class TemplateServiceTests {
 
     @Test
     fun createChecksNameOnlyInItsOwnScope() = runBlocking {
-        // Personal and global names are independent (ADR-0004): only the target scope is asked.
         val global = template.copy(creatorId = 2, isGlobal = true)
         coEvery { repository.existsByName(TemplateScope.Global, "Hodnocení výuky", null) } returns false
         coEvery { repository.create(TemplateScope.Global, 2, "Hodnocení výuky", questions) } returns global
@@ -104,7 +103,6 @@ class TemplateServiceTests {
         coEvery { repository.update(teacher, 10, "Hodnocení výuky", emptyList()) } returns true
 
         assertEquals(TemplateWriteResult.Updated, service.update(teacher, 10, "Hodnocení výuky", emptyList()))
-        // Stored questions may be unreadable; overwriting must still work.
         coVerify(exactly = 0) { repository.findById(any(), any()) }
     }
 

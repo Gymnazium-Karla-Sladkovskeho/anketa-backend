@@ -10,7 +10,6 @@ import cz.cvut.fit.gykas.features.template.domain.TemplateRepository
 import cz.cvut.fit.gykas.features.template.domain.TemplateScope
 import cz.cvut.fit.gykas.features.template.domain.TemplateSummary
 import cz.cvut.fit.gykas.features.template.domain.UnreadableTemplateException
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -31,11 +30,7 @@ private fun encodeQuestions(questions: List<Question>): String = questionsJson.e
 private fun PollTemplateEntity.toDomain(): Template {
     val questions = try {
         questionsJson.decodeFromString<List<Question>>(questions)
-    } catch (e: SerializationException) {
-        // Only the id: the stored text may contain anything.
-        log.error("Template {} has unreadable questions ({})", id.value, e.javaClass.simpleName)
-        throw UnreadableTemplateException(id.value)
-    } catch (e: IllegalArgumentException) {
+    } catch (e: IllegalArgumentException) { // includes SerializationException
         log.error("Template {} has unreadable questions ({})", id.value, e.javaClass.simpleName)
         throw UnreadableTemplateException(id.value)
     }
@@ -49,7 +44,6 @@ private fun PollTemplateEntity.toDomain(): Template {
     )
 }
 
-/** The SQL condition selecting exactly the templates of [scope]. */
 private fun TemplateScope.condition(): Op<Boolean> = when (this) {
     is TemplateScope.Personal ->
         (PollTemplates.isGlobal eq false) and (PollTemplates.pollCreator eq ownerId)
@@ -72,9 +66,9 @@ class TemplateRepositoryImpl : TemplateRepository {
     }
 
     override suspend fun existsByName(scope: TemplateScope, name: String, exceptId: Int?): Boolean = dbQuery {
-        // Both sides lowered by PostgreSQL: Kotlin's lowercase() differs for some letters (İ, Σ).
-        var condition = scope.condition() and (PollTemplates.name.lowerCase() eq stringParam(name).lowerCase())
-        if (exceptId != null) condition = condition and (PollTemplates.id neq exceptId)
+        // PostgreSQL lowers both sides: Kotlin's lowercase() differs for some letters (İ, Σ).
+        val sameName = scope.condition() and (PollTemplates.name.lowerCase() eq stringParam(name).lowerCase())
+        val condition = if (exceptId == null) sameName else sameName and (PollTemplates.id neq exceptId)
 
         !PollTemplates.select(PollTemplates.id).where { condition }.limit(1).empty()
     }
@@ -85,14 +79,14 @@ class TemplateRepositoryImpl : TemplateRepository {
         name: String,
         questions: List<Question>,
     ): Template = dbQuery {
-        val ownerId = if (scope is TemplateScope.Personal) scope.ownerId else creatorId
+        val isGlobal = scope == TemplateScope.Global
         val entity = PollTemplateEntity.new {
-            pollCreator = PollCreatorEntity[ownerId]
+            pollCreator = PollCreatorEntity[creatorId]
             this.name = name
-            isGlobal = scope == TemplateScope.Global
+            this.isGlobal = isGlobal
             this.questions = encodeQuestions(questions)
         }
-        Template(entity.id.value, ownerId, name, scope == TemplateScope.Global, questions)
+        Template(entity.id.value, creatorId, name, isGlobal, questions)
     }
 
     override suspend fun update(scope: TemplateScope, id: Int, name: String, questions: List<Question>): Boolean =
