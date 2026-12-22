@@ -141,7 +141,7 @@ GET {{baseUrl}}/template/global/{{id}}
 Authorization: Bearer {{token}}
 HTTP 404
 
-# --- Students have no access ---
+# --- Students and anonymous callers have no access ---
 POST {{baseUrl}}/auth
 Content-Type: application/json
 {
@@ -155,3 +155,50 @@ token: jsonpath "$.access_token"
 GET {{baseUrl}}/template/global
 Authorization: Bearer {{token}}
 HTTP 403
+
+POST {{baseUrl}}/template/global
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "name": "Studentská globální",
+  "questions": []
+}
+HTTP 403
+
+PUT {{baseUrl}}/template/global/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "name": "Přepsaná",
+  "questions": []
+}
+HTTP 403
+
+DELETE {{baseUrl}}/template/global/1
+Authorization: Bearer {{token}}
+HTTP 403
+
+GET {{baseUrl}}/template/global
+HTTP 401
+
+GET {{baseUrl}}/template/global/1
+HTTP 401
+
+POST {{baseUrl}}/template/global
+Content-Type: application/json
+{
+  "name": "Anonymní",
+  "questions": []
+}
+HTTP 401
+
+PUT {{baseUrl}}/template/global/1
+Content-Type: application/json
+{
+  "name": "Anonymní",
+  "questions": []
+}
+HTTP 401
+
+DELETE {{baseUrl}}/template/global/1
+HTTP 401

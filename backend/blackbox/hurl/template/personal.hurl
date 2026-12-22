@@ -1,7 +1,7 @@
 # Personal templates: /template (ADR-0004).
 # Fixtures (seed.sql): 1 = global, 2 and 4 = admin's personal, 3 = teacher jindra's personal;
 # 4 has unreadable questions in the database.
-# Everything created here is deleted again, so other files see the seed state.
+# Templates created here are deleted again; template 4 is left repaired.
 
 # --- Teacher sees only their own personal templates ---
 POST {{baseUrl}}/auth
@@ -238,6 +238,19 @@ jsonpath "$[0].id" == 2
 jsonpath "$[1].id" == 4
 
 GET {{baseUrl}}/template/3
+Authorization: Bearer {{token}}
+HTTP 404
+
+PUT {{baseUrl}}/template/3
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "name": "Převzatá",
+  "questions": []
+}
+HTTP 404
+
+DELETE {{baseUrl}}/template/3
 Authorization: Bearer {{token}}
 HTTP 404
 

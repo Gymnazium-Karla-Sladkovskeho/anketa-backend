@@ -37,7 +37,8 @@ later. Every question gets `mandatory: boolean`, default `false` when omitted.
 
 **API.** Personal and global templates are fully separate:
 
-- `/template`, `/template/{id}`: only the caller's own personal templates. Roles: teacher, admin.
+- `/template`, `/template/{id}`: only the caller's own personal templates. Role: poll creator
+  (teachers and admins).
   The `getAll` query parameter is dropped.
 - `/template/global`, `/template/global/{id}`: only global templates. Teacher and admin read;
   only admin creates, updates and deletes.
