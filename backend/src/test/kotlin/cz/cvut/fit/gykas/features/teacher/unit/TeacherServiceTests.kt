@@ -64,7 +64,6 @@ class TeacherServiceTests {
 
         coEvery { pcr.create(1) } returns PollCreator(1)
         coEvery { pcr.create(2) } returns PollCreator(2)
-        coEvery { pcr.delete(any()) } returns true
 
         coEvery { ur.findAll() } returns users.toList()
         coEvery { ur.findById(any()) } returns null
@@ -73,7 +72,6 @@ class TeacherServiceTests {
             ur.create(newTeach.name, newTeach.lastname, newTeach.username, "rndpasswd.hash")
         } returns users[0].copy(uuid = newTeach.username)
         for (us in users) {
-            coEvery { ur.delete(us.id) } returns true
             coEvery { ur.create(us.firstName, us.lastName, us.uuid, us.passwordHash) } returns us
             us.copy(
                 firstName = us.firstName + "edit", lastName = us.lastName + "edit"
@@ -97,6 +95,7 @@ class TeacherServiceTests {
         coEvery { tr.update(teacher.id, true) } returns teacher.copy(active = true)
         coEvery { tr.update(teacher.id, false) } returns teacher.copy(active = false)
         coEvery { tr.create(newTeach.id) } returns newTeach
+        coEvery { tr.delete(any()) } returns false
         coEvery { tr.delete(teacher.id) } returns true
 
         teacherService = TeacherService(
