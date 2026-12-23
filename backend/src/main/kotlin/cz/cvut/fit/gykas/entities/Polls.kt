@@ -13,7 +13,7 @@ import org.jetbrains.exposed.v1.datetime.date
 
 object Polls : IntIdTable("polls", "id") {
     val pollCreator = reference("poll_creators_id", PollCreators, onDelete = ReferenceOption.CASCADE)
-    val studentList = reference("student_lists_id", StudentLists, onDelete = ReferenceOption.CASCADE)
+    val studentList = reference("student_lists_id", StudentLists, onDelete = ReferenceOption.NO_ACTION)
     val name = text("name")
     val startDate = date("start_date")
     val endDate = date("end_date")
