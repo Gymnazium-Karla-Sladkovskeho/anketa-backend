@@ -43,6 +43,11 @@ class TeacherService(
 
     suspend fun delete(id: Int): Boolean {
         teacherRepository.findById(id) ?: return false
-        return teacherRepository.delete(id)
+
+        require(teacherRepository.delete(id))
+        require(pollCreatorRepository.delete(id))
+        require(userRepository.delete(id))
+
+        return true
     }
 }
