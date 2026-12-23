@@ -6,6 +6,7 @@ import cz.cvut.fit.gykas.core.auth.ROLE_POLL_CREATOR
 import cz.cvut.fit.gykas.core.auth.ROLE_TEACHER
 import cz.cvut.fit.gykas.core.auth.withRoles
 import cz.cvut.fit.gykas.features.auth.application.AuthService
+import cz.cvut.fit.gykas.features.question.presentation.dto.toDomain
 import cz.cvut.fit.gykas.features.template.application.TemplateService
 import cz.cvut.fit.gykas.features.template.application.TemplateWriteResult
 import cz.cvut.fit.gykas.features.template.domain.TemplateScope
@@ -88,7 +89,8 @@ private suspend fun RoutingContext.receiveTemplateOrNull(): TemplateRequest? =
     }
 
 private suspend fun RoutingContext.listTemplates(service: TemplateService, scope: TemplateScope) {
-    call.respond(HttpStatusCode.OK, service.findAll(scope).map { it.toTemplateSummaryResponse() })
+    call.respond(HttpStatusCode.OK, service.findAll(scope)
+        .map { it.toTemplateSummaryResponse() })
 }
 
 private suspend fun RoutingContext.getTemplate(service: TemplateService, scope: TemplateScope) {
@@ -105,7 +107,11 @@ private suspend fun RoutingContext.getTemplate(service: TemplateService, scope: 
 private suspend fun RoutingContext.createTemplate(service: TemplateService, scope: TemplateScope, creatorId: Int) {
     val request = receiveTemplateOrNull() ?: return call.respond(HttpStatusCode.BadRequest)
 
-    when (val result = service.create(scope, creatorId, request.name, request.questions)) {
+    when (val result = service.create(scope,
+        creatorId,
+        request.name,
+        request.questions.map { it.toDomain() }))
+    {
         is TemplateWriteResult.Created ->
             call.respond(HttpStatusCode.Created, result.template.toTemplateSummaryResponse())
         else -> call.respond(result.toStatus())
@@ -116,7 +122,10 @@ private suspend fun RoutingContext.updateTemplate(service: TemplateService, scop
     val id = pathId() ?: return call.respond(HttpStatusCode.BadRequest)
     val request = receiveTemplateOrNull() ?: return call.respond(HttpStatusCode.BadRequest)
 
-    call.respond(service.update(scope, id, request.name, request.questions).toStatus())
+    call.respond(service.update(scope,
+        id,
+        request.name,
+        request.questions.map { it.toDomain() }).toStatus())
 }
 
 private suspend fun RoutingContext.deleteTemplate(service: TemplateService, scope: TemplateScope) {
