@@ -41,9 +41,6 @@ sealed class Question {
     }
 }
 
-@Serializable
-data class Choice(val name: String)
-
 fun String.normalizedText(maxLength: Int): String? =
     trim().takeIf { text ->
         text.isNotEmpty() && text.length <= maxLength && text.codePoints().noneMatch(::isForbiddenCodePoint)
