@@ -1,7 +1,9 @@
-package cz.cvut.fit.gykas.entities
+package cz.cvut.fit.gykas.features.poll.infrastructure
 
 import cz.cvut.fit.gykas.features.auth.infrastructure.UserEntity
 import cz.cvut.fit.gykas.features.auth.infrastructure.Users
+import cz.cvut.fit.gykas.features.question.infrastructure.QuestionEntity
+import cz.cvut.fit.gykas.features.question.infrastructure.Questions
 import org.jetbrains.exposed.v1.core.dao.id.CompositeIdTable
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.dao.CompositeEntity

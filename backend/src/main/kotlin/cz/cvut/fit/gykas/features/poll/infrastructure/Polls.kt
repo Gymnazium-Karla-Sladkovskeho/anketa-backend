@@ -1,4 +1,4 @@
-package cz.cvut.fit.gykas.entities
+package cz.cvut.fit.gykas.features.poll.infrastructure
 
 import cz.cvut.fit.gykas.features.pollcreator.infrastructure.PollCreatorEntity
 import cz.cvut.fit.gykas.features.pollcreator.infrastructure.PollCreators

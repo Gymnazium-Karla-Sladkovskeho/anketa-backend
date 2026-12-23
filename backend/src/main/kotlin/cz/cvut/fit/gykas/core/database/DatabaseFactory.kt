@@ -1,10 +1,10 @@
 package cz.cvut.fit.gykas.core.database
 
-import cz.cvut.fit.gykas.entities.Answers
+import cz.cvut.fit.gykas.features.poll.infrastructure.Answers
 import cz.cvut.fit.gykas.features.student.infrastructure.Classes
-import cz.cvut.fit.gykas.entities.CloseQuestionOptions
-import cz.cvut.fit.gykas.entities.Polls
-import cz.cvut.fit.gykas.entities.Questions
+import cz.cvut.fit.gykas.features.question.infrastructure.CloseQuestionOptions
+import cz.cvut.fit.gykas.features.poll.infrastructure.Polls
+import cz.cvut.fit.gykas.features.question.infrastructure.Questions
 import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentLists
 import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentListsStudents
 import cz.cvut.fit.gykas.features.admin.infrastructure.Admins

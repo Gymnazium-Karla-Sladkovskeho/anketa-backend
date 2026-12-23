@@ -1,7 +1,7 @@
 package cz.cvut.fit.gykas.features.studentlist.infrastructure
 
 import cz.cvut.fit.gykas.core.database.dbQuery
-import cz.cvut.fit.gykas.entities.Polls
+import cz.cvut.fit.gykas.features.poll.infrastructure.Polls
 import cz.cvut.fit.gykas.features.pollcreator.infrastructure.PollCreatorEntity
 import cz.cvut.fit.gykas.features.student.infrastructure.StudentEntity
 import cz.cvut.fit.gykas.features.student.infrastructure.Students

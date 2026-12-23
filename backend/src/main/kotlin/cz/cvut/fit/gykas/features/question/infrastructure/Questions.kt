@@ -1,5 +1,7 @@
-package cz.cvut.fit.gykas.entities
+package cz.cvut.fit.gykas.features.question.infrastructure
 
+import cz.cvut.fit.gykas.features.poll.infrastructure.PollEntity
+import cz.cvut.fit.gykas.features.poll.infrastructure.Polls
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
 import org.jetbrains.exposed.v1.dao.IntEntity
@@ -14,7 +16,7 @@ object Questions : IntIdTable("questions", "id") {
 
 class QuestionEntity(id: EntityID<Int>) : IntEntity(id) {
     companion object : IntEntityClass<QuestionEntity>(Questions)
-    var poll by PollEntity referencedOn Questions.poll
+    var poll by PollEntity.Companion referencedOn Questions.poll
     var title by Questions.title
     var isMandatory by Questions.isMandatory
     var type by Questions.type
