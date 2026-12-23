@@ -15,18 +15,18 @@ sealed class QuestionDto {
 
     @Serializable
     @SerialName("OPEN")
-    data class Open(override val name: String, override val mandatory: Boolean) : QuestionDto()
+    data class Open(override val name: String, @EncodeDefault override val mandatory: Boolean = false) : QuestionDto()
 
     @Serializable
     @SerialName("CLOSE")
     data class Close(
         override val name: String,
         val choices: List<ChoiceDto>,
-        override val mandatory: Boolean,
+        @EncodeDefault override val mandatory: Boolean = false,
     ) : QuestionDto()
 
     @Serializable
     @SerialName("NUMERIC")
     data class Numeric(override val name: String,
-                       @EncodeDefault override val mandatory: Boolean) : QuestionDto()
+                       @EncodeDefault override val mandatory: Boolean = false) : QuestionDto()
 }
