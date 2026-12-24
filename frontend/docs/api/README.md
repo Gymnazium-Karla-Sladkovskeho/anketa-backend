@@ -13,7 +13,7 @@ The frontend keeps no copy of the swagger file.
 | Authentication | `POST /auth`, `GET /auth/me`, `PATCH /auth/password`. |
 | Users and classes | `GET /class`, student and teacher CRUD, and `POST /auth/password/{id}`. Creation requires `username`. Teacher list responses include `page`, `page_size`, `total_pages`, and `payload`. Password reset uses the global user ID. |
 | Student lists | The client calls `/student_list` with numeric student IDs in write payloads; a delete answered with 400 means a survey still uses the list. |
-| Templates | `/template` and `/template/global` exist only in the backend branch `feat/templates` (ADR-0004 there). |
+| Templates | `/template` (own) and `/template/global` CRUD, see ADR-0004. A write answered with 400 usually means that the name is taken. Questions carry `mandatory`; the editor has no field for it yet and sends back the value it received. |
 | Surveys, results, PDF | Not in the backend yet. Client routes follow the draft contract. The PDF endpoint is expected to return `application/pdf`. |
 
 `NUMERIC` questions display four choices from 1 (`Nesouhlasím`) to 4 (`Souhlasím`). The selected value is an integer from 1 to 4 when submission is implemented. Response submission still requires an endpoint and complete payload contract, including anonymity and how answers identify questions.

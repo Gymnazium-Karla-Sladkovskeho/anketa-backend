@@ -15,7 +15,9 @@ For backend developers and anyone who only wants to see the frontend:
 3. Open the address it prints, usually <http://localhost:5173>, and sign in as `admin`, `ucitel1` or `student1` with the password `test`. All demo accounts are listed in [Demo data](#demo-data).
 4. Ctrl+C stops everything.
 
-Users, classes and student lists work. Templates and surveys are not in the backend on `main` yet, so their screens say that the section is not available.
+Users, classes, student lists and templates work. Surveys are not in the backend on `main` yet, so their screens say that the section is not available.
+
+If templates fail to load, your local database is older than they are: the backend does not update existing tables by itself. Apply the newest script from `backend/src/main/resources/db/migration` once, see [Database migrations](../backend/README.md#database-migrations).
 
 ### With the script (macOS, Linux, Git Bash on Windows)
 
@@ -102,7 +104,7 @@ Existing data is kept. Loading the file again fails on the taken usernames and c
 
 ## Current functionality
 
-The backend on `main` offers authentication, users, classes and student lists. Templates exist only in the backend branch `feat/templates`; surveys, responses, results and PDF are not implemented yet. Screens that need them call the routes from the draft Swagger and show that the section is not available.
+The backend on `main` offers authentication, users, classes, student lists and templates. Surveys, responses, results and PDF are not implemented yet. Screens that need them call the routes from the draft Swagger and show that the section is not available.
 
 | Area | Implemented | Remaining |
 | --- | --- | --- |
@@ -110,7 +112,7 @@ The backend on `main` offers authentication, users, classes and student lists. T
 | Student home | Open surveys assigned to the student, nearest deadline first, with a warning when three or fewer days remain | Submission/completion tracking |
 | Survey form | Responsive preview with text, single-choice, a four-point agreement scale | Sending and storing responses |
 | Teacher home | Own surveys in active, scheduled and closed tabs, search, create, author detail, closing-date change/reopening, confirmed deletion and PDF entry point | Real-backend participant assignment and response charts |
-| Templates | Personal and administrator global template CRUD; global templates usable for surveys | Backend integration verification |
+| Templates | Personal and administrator global template CRUD; global templates usable for surveys | Marking a question as mandatory |
 | Student groups | Teacher/admin group CRUD, class and name filters, bulk selection and membership editing | Updating participants of existing surveys |
 | Users | Administrator student/teacher CRUD, teacher activation, password reset, generated credentials; CSV import page without function | CSV import (no backend endpoint yet); backend integration verification |
 | Results and PDF | Author-only results entry point and backend PDF download with optional separately confirmed deletion | Charts, responses UI, aggregation and a running backend PDF endpoint |
@@ -120,7 +122,7 @@ Scheduled surveys have an opening date in the future; they are not editable draf
 
 ## Interface
 
-- The Bearer token and the signed-in user are kept in `sessionStorage`: a page refresh keeps the session, closing the tab or signing out ends it.
+- The Bearer token and the signed-in user are kept in `sessionStorage`: a page refresh keeps the session, closing the tab or signing out ends it. Why, and what should replace it: [ADR-0005](../documentation/dev/adr/0005-session-storage.md).
 - Czech by default, with an English switch. The choice is remembered in the browser. Survey content stays in the language supplied by the API.
 - The theme follows the system until the user switches it; the choice is remembered in the browser.
 - Teachers and administrators have a side menu, which becomes a slide-out panel on phones. Students have no menu; their name in the header opens the account page.
@@ -157,6 +159,16 @@ Dependency direction: `routes → features → core`. Routes compose features an
 ### UI components
 
 Subfolders of `core/ui` hold shadcn-svelte components. They are our source code, so they can be edited; add another one with `npx shadcn-svelte@latest add <name>` and check the diff before overwriting an existing one. Files directly in `core/ui` (`AppShell`, `PageHeader`, `ListRow`, `ConfirmDialog`, `LoadError`, …) are small composites built from them. Before writing a new component, check whether shadcn-svelte already has it.
+
+The command copies every part of a component; delete the parts nothing uses and their exports in `index.ts`, then run `npm run format`. These files differ from the original, so `--overwrite` would lose the changes:
+
+| Files | Change | Reason |
+| --- | --- | --- |
+| `button`, `input`, `textarea`, `native-select`, `tabs-list`, `tabs-trigger` | Colours | The selected design: solid destructive buttons, filled fields, the active tab in the main colour |
+| `button`, `input`, `native-select`, `tabs-list`, `dropdown-menu-item` | 44 px high below 640 px | Easier to tap on phones |
+| `dialog-content`, `alert-dialog-content` | Maximum height and scrolling | Long dialogs do not fit on small screens |
+| `dialog-content`, `sheet-content` | "Close" comes from the interface texts | The original is English only |
+| `badge` | `warning` variant | Missing in the original |
 
 Styling uses Tailwind utility classes only; components have no `<style>` blocks. Colours are theme tokens in `core/styles/app.css` (`bg-card`, `text-muted-foreground`, `bg-primary`, …). They derive from one main and one accent hue, and the `dark` class switches them.
 
