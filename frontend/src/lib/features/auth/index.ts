@@ -6,3 +6,4 @@ export { session } from './model/session.svelte';
 export { homeFor } from './model/routes';
 export { requireRole, requireAuthenticated } from './guards';
 export type { Role, User } from './model/types';
+export { signOut } from './model/sign-out';

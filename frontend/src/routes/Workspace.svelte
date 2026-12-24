@@ -1,8 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { goto } from '$app/navigation';
   import { AppShell, type NavLink } from '$lib/core/ui';
-  import { homeFor, session } from '$lib/features/auth';
+  import { homeFor, session, signOut } from '$lib/features/auth';
   import { m } from '$lib/paraglide/messages';
 
   /** The app shell with the navigation of the signed-in role. */
@@ -29,11 +28,6 @@
         return [];
     }
   });
-
-  function logout() {
-    session.signOut();
-    void goto('/login');
-  }
 </script>
 
 <AppShell
@@ -41,7 +35,7 @@
   homeHref={session.user ? homeFor(session.user.role) : '/login'}
   accountHref="/account"
   {links}
-  onlogout={logout}
+  onlogout={signOut}
 >
   {@render children()}
 </AppShell>

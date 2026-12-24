@@ -14,6 +14,9 @@ export class DocumentDraft {
     questions: questionPayload(this.questions)
   });
   readonly dirty = $derived(JSON.stringify(this.payload) !== this.#baseline);
+  readonly empty = $derived(
+    this.payload.name === '' && this.payload.questions.every((question) => question.name === '')
+  );
   readonly nameMissing = $derived(this.showErrors && this.payload.name === '');
 
   constructor(initial: Template | null = null, locked = false) {

@@ -8,6 +8,8 @@ export const load: PageLoad = async ({ parent, url }) => {
   const rawId = url.searchParams.get('template');
   const id = parseId(rawId);
   let options = {
+    // From the URL, not from the loaded template: a refresh that fails must not reset the editor.
+    editorKey: `${initialGlobal}-${rawId}`,
     sources: [] as Awaited<ReturnType<typeof getTemplateSources>>,
     sourceFailed: false
   };

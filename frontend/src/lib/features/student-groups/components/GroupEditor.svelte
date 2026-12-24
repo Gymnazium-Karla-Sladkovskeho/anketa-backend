@@ -71,7 +71,7 @@
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || saved) return;
     error = null;
     nameMissing = !name.trim();
     if (nameMissing) return focusFirstInvalid(form);
@@ -80,13 +80,14 @@
     try {
       await onsave({ name: name.trim(), students: [...selected] });
       saved = true;
-      toast.success(m.groups_saved());
-      await goto('/student-groups');
     } catch (e) {
       error = saveError(statusOf(e));
+      return;
     } finally {
       saving = false;
     }
+    toast.success(m.groups_saved());
+    await goto('/student-groups').catch(() => {});
   }
 </script>
 
@@ -96,7 +97,7 @@
 />
 
 <form bind:this={form} onsubmit={submit} novalidate aria-busy={saving}>
-  <fieldset class="grid min-w-0 gap-4" disabled={saving}>
+  <fieldset class="grid min-w-0 gap-4" disabled={saving || saved}>
     <Card.Root>
       <Card.Content>
         <Field.Field data-invalid={nameMissing}>

@@ -17,7 +17,8 @@
 
   async function retry() {
     retrying = true;
-    await invalidateAll().finally(() => (retrying = false));
+    await invalidateAll().catch(() => {});
+    retrying = false;
   }
 </script>
 

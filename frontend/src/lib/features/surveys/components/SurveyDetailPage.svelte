@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { goto, invalidateAll } from '$app/navigation';
+  import { goto } from '$app/navigation';
   import { ApiError } from '$lib/core/api';
   import type { Poll } from '$lib/core/api/contracts';
   import { ConfirmDialog, PageHeader } from '$lib/core/ui';
@@ -20,17 +19,20 @@
   let { poll }: { poll: Poll } = $props();
 
   const clock = createClock();
-  const phase = $derived(pollPhase(poll, clock.now));
+  // Overridden after a save, so the new date shows without reloading the page.
+  let closesAt = $derived(poll.to);
+  const phase = $derived(pollPhase({ from: poll.from, to: closesAt }, clock.now));
   const phaseLabel: Record<PollPhase, () => string> = {
     active: m.surveys_tab_active,
     scheduled: m.surveys_tab_scheduled,
     closed: m.surveys_tab_closed
   };
 
-  let closing = $state(untrack(() => localDateTime(poll.to)));
+  let closing = $derived(localDateTime(closesAt));
   let invalidDate = $state(false);
   let saving = $state(false);
-  const dirty = $derived(closing !== localDateTime(poll.to));
+  // Compared as times: the browser drops zero seconds ("10:00"), localDateTime() keeps them.
+  const dirty = $derived(Date.parse(closing) !== Date.parse(localDateTime(closesAt)));
 
   let deleteOpen = $state(false);
   // Set when the new date would reopen or close the survey right now.
@@ -49,7 +51,7 @@
     invalidDate = !to;
     if (!to) return;
 
-    const wasClosed = pollPhase(poll, Date.now()) === 'closed';
+    const wasClosed = pollPhase({ from: poll.from, to: closesAt }, Date.now()) === 'closed';
     const willBeClosed = Date.parse(to) <= Date.now();
     if (wasClosed === willBeClosed) return updateClosingDate(to);
     phaseChange = { to, reopens: wasClosed };
@@ -60,7 +62,7 @@
     saving = true;
     try {
       await surveysApi.changeClosingDate(poll.id, to);
-      await invalidateAll();
+      closesAt = to;
       toast.success(m.detail_saved());
     } catch (error) {
       reportFailure(error, m.detail_save_failed);
@@ -72,11 +74,12 @@
   async function remove() {
     try {
       await surveysApi.remove(poll.id);
-      toast.success(m.pdf_deleted());
-      await goto('/surveys');
     } catch (error) {
       reportFailure(error, m.detail_delete_failed);
+      return;
     }
+    toast.success(m.pdf_deleted());
+    await goto('/surveys').catch(() => {});
   }
 </script>
 
@@ -110,12 +113,16 @@
     <Card.Content class="gap-5">
       <dl class="grid gap-3 text-sm">
         <div>
+          <dt class="text-muted-foreground">{m.admin_author()}</dt>
+          <dd class="wrap-anywhere">{poll.teacher.name} {poll.teacher.lastname}</dd>
+        </div>
+        <div>
           <dt class="text-muted-foreground">{m.editor_from()}</dt>
           <dd>{formatDateTime(poll.from)}</dd>
         </div>
         <div>
           <dt class="text-muted-foreground">{m.editor_to()}</dt>
-          <dd>{formatDateTime(poll.to)}</dd>
+          <dd>{formatDateTime(closesAt)}</dd>
         </div>
       </dl>
       <form class="grid gap-3" onsubmit={submit} novalidate>

@@ -1,12 +1,29 @@
 import { clearAccessToken, getAccessToken, onUnauthorized } from '$lib/core/api';
-import type { User } from './types';
+import { readStored, removeStored, writeStored } from '$lib/core/utils/session-storage';
+import type { Role, User } from './types';
 
+// TODO(session-storage): goes away together with the stored token, see core/api/token.ts.
 const STORAGE_KEY = 'user';
+const ROLES: Role[] = ['student', 'teacher', 'admin'];
 
 /** The user stored next to the access token, as long as the token is still valid. */
 function restoreUser(): User | null {
-  const saved = getAccessToken() && sessionStorage.getItem(STORAGE_KEY);
-  return saved ? JSON.parse(saved) : null;
+  const user = getAccessToken() ? readStored(STORAGE_KEY, isUser) : null;
+  if (!user) {
+    // One is useless without the other, so neither stays behind.
+    clearAccessToken();
+    removeStored(STORAGE_KEY);
+  }
+  return user;
+}
+
+function isUser(value: unknown): value is User {
+  const user = value as Partial<User> | null;
+  return (
+    typeof user?.username === 'string' &&
+    typeof user.name === 'string' &&
+    ROLES.some((role) => role === user.role)
+  );
 }
 
 /**
@@ -20,13 +37,13 @@ class Session {
 
   signIn(user: User) {
     this.user = user;
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(user));
+    writeStored(STORAGE_KEY, user);
     this.expired = false;
   }
 
   signOut() {
     clearAccessToken();
-    sessionStorage.removeItem(STORAGE_KEY);
+    removeStored(STORAGE_KEY);
     this.user = null;
     this.expired = false;
   }

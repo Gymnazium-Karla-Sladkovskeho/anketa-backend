@@ -20,9 +20,9 @@ export type StudentList = { id: number; name: string | null; students: Student[]
 export type StudentListSummary = { id: number; name: string };
 // Follow the discriminator mapping; the CLOSE/NUMERIC enums are typos in the supplied spec.
 export type Question =
-  | { type: 'OPEN'; name: string }
-  | { type: 'CLOSE'; name: string; choices: { name: string }[] }
-  | { type: 'NUMERIC'; name: string };
+  | { type: 'OPEN'; name: string; mandatory: boolean }
+  | { type: 'CLOSE'; name: string; mandatory: boolean; choices: { name: string }[] }
+  | { type: 'NUMERIC'; name: string; mandatory: boolean };
 export type TemplateInput = { name: string; questions: Question[] };
 export type Template = TemplateInput & { id: number };
 export type TemplateSummary = Pick<Template, 'id' | 'name'>;

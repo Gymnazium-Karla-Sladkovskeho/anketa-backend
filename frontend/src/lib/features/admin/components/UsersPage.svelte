@@ -91,11 +91,12 @@
     if (!selected) return;
     try {
       await usersApi.remove(kind, selected.id);
-      toast.success(m.admin_deleted());
-      await invalidateAll();
     } catch {
       toast.error(m.admin_action_failed());
+      return;
     }
+    toast.success(m.admin_deleted());
+    await invalidateAll().catch(() => {});
   }
 </script>
 

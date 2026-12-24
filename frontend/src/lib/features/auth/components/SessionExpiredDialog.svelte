@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { goto, invalidateAll } from '$app/navigation';
+  import { invalidateAll } from '$app/navigation';
   import { ApiError } from '$lib/core/api';
   import { FormError } from '$lib/core/ui';
   import { Button } from '$lib/core/ui/button';
@@ -9,6 +9,7 @@
   import { m } from '$lib/paraglide/messages';
   import { login } from '../api/auth.api';
   import { session } from '../model/session.svelte';
+  import { signOut } from '../model/sign-out';
 
   /**
    * Asks for the password again when the backend rejects the token. The page underneath
@@ -35,20 +36,20 @@
       const user = await login({ login: session.user.username, password });
       session.signIn(user);
       password = '';
-      // Reload page data that failed while the session was expired; form state is kept.
-      await invalidateAll();
     } catch (e) {
       error = e instanceof ApiError && e.status === 401 ? m.login_failed : m.login_unavailable;
+      return;
     } finally {
       busy = false;
     }
+    // Reload page data that failed while the session was expired; form state is kept.
+    await invalidateAll().catch(() => {});
   }
 
-  async function signOut() {
+  async function leave() {
     password = '';
     error = null;
-    session.signOut();
-    await goto('/login');
+    await signOut();
   }
 </script>
 
@@ -86,7 +87,7 @@
       </Field.Field>
       <FormError text={error?.()} />
       <Dialog.Footer>
-        <Button variant="outline" disabled={busy} onclick={signOut}>{m.session_sign_out()}</Button>
+        <Button variant="outline" disabled={busy} onclick={leave}>{m.session_sign_out()}</Button>
         <Button type="submit" disabled={busy}>
           {busy ? m.login_loading() : m.login_submit()}
         </Button>

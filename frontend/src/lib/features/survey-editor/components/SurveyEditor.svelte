@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { goto } from '$app/navigation';
+  import { goto, invalidateAll } from '$app/navigation';
   import { statusOf } from '$lib/core/api';
   import type {
     PollInput,
@@ -18,6 +18,7 @@
   import { m } from '$lib/paraglide/messages';
   import { DocumentDraft } from '../model/draft.svelte';
   import { defaultPeriod, periodErrors, toPeriod } from '../model/period';
+  import { templateSaveError } from '../model/save-error';
   import DocumentFields from './DocumentFields.svelte';
 
   type Source = TemplateSummary & { global: boolean };
@@ -57,6 +58,10 @@
   let error = $state<(() => string) | null>(null);
   let form: HTMLFormElement;
 
+  // What was last saved as a template: the same content must not be saved twice.
+  let savedTemplate = $state('');
+  const templateSaved = $derived(savedTemplate === JSON.stringify(draft.payload));
+
   guardUnsaved(
     () =>
       !saved &&
@@ -68,19 +73,25 @@
     return focusFirstInvalid(form);
   }
 
-  function saveError(status: number, fallback: () => string) {
+  function saveError(status: number) {
     if (status === 401) return m.editor_expired;
     // The backend does not offer the route yet; trying again would not help.
     if (status === 404 || status === 501) return m.load_unavailable;
-    return fallback;
+    return m.editor_save_failed;
   }
 
   async function applySource() {
-    if (draft.dirty && !window.confirm(m.editor_replace_confirm())) return;
-    busy = 'source';
     error = null;
+    const template = sources.find((item) => sourceKey(item.id, item.global) === source);
+    // The list of templates may have failed to load; that is not a choice to start from scratch.
+    if (source && !template) {
+      error = m.editor_template_load_failed;
+      return;
+    }
+    const discards = draft.dirty || (!template && !draft.empty);
+    if (discards && !window.confirm(m.editor_replace_confirm())) return;
+    busy = 'source';
     try {
-      const template = sources.find((item) => sourceKey(item.id, item.global) === source);
       if (template) draft.load(await loadTemplate(template.id, template.global), template.global);
       else draft.load(null);
       draft.showErrors = false;
@@ -92,22 +103,28 @@
   }
 
   async function saveAsTemplate() {
+    if (busy || saved || templateSaved) return;
     error = null;
     if (!draft.validate()) return reject(m.editor_invalid_questions);
     busy = 'template';
+    const template = draft.payload;
     try {
-      await onsaveAsTemplate(draft.payload);
-      toast.success(m.editor_template_saved_inline());
+      await onsaveAsTemplate(template);
     } catch (e) {
-      error = saveError(statusOf(e), m.editor_template_save_failed);
+      error = templateSaveError(statusOf(e));
+      return;
     } finally {
       busy = null;
     }
+    savedTemplate = JSON.stringify(template);
+    toast.success(m.editor_template_saved_inline());
+    // Adds the template to the picker; what is being edited stays as it is.
+    await invalidateAll().catch(() => {});
   }
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || saved) return;
     error = null;
     invalid = periodErrors(period);
     if (!draft.validate()) return reject(m.editor_invalid_questions);
@@ -118,13 +135,14 @@
     try {
       await onsave({ ...draft.payload, ...toPeriod(period) });
       saved = true;
-      toast.success(m.editor_survey_saved(), { description: m.editor_saved_unassigned() });
-      await goto('/surveys?tab=scheduled');
     } catch (e) {
-      error = saveError(statusOf(e), m.editor_save_failed);
+      error = saveError(statusOf(e));
+      return;
     } finally {
       busy = null;
     }
+    toast.success(m.editor_survey_saved(), { description: m.editor_saved_unassigned() });
+    await goto('/surveys?tab=scheduled').catch(() => {});
   }
 </script>
 
@@ -190,7 +208,7 @@
 {/snippet}
 
 <form bind:this={form} onsubmit={submit} novalidate aria-busy={busy !== null}>
-  <fieldset class="grid min-w-0 gap-4" disabled={busy !== null}>
+  <fieldset class="grid min-w-0 gap-4" disabled={busy !== null || saved}>
     <DocumentFields
       {draft}
       nameLabel={m.editor_survey_name()}
@@ -199,7 +217,7 @@
     />
     <FormError text={error?.()} />
     <div class="flex flex-wrap justify-end gap-2 max-sm:flex-col-reverse">
-      <Button variant="outline" onclick={saveAsTemplate}>
+      <Button variant="outline" disabled={templateSaved} onclick={saveAsTemplate}>
         {busy === 'template' ? m.editor_saving() : m.editor_save_as_template()}
       </Button>
       <Button type="submit">

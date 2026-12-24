@@ -22,7 +22,14 @@
   <Item.Root variant="outline" class="flex-nowrap bg-card">
     <Item.Content class="min-w-0">
       <Item.Title class="line-clamp-none text-base wrap-anywhere">
-        {#if href}<a class="hover:underline" {href}>{title}</a>{:else}{title}{/if}
+        {#if href}
+          <a
+            class="rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            {href}
+          >
+            {title}
+          </a>
+        {:else}{title}{/if}
       </Item.Title>
       {#if description}
         <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">

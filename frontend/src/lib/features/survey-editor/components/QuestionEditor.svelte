@@ -8,7 +8,7 @@
   import { Input } from '$lib/core/ui/input';
   import * as NativeSelect from '$lib/core/ui/native-select';
   import { m } from '$lib/paraglide/messages';
-  import { newKey, type DraftQuestion } from '../model/questions';
+  import { MAX_CHOICES, newKey, type DraftQuestion } from '../model/questions';
 
   // `question` is a reactive object owned by DocumentDraft; fields write straight into it.
   let {
@@ -116,11 +116,17 @@
           <Button
             variant="ghost"
             class="justify-self-start"
+            disabled={question.choices.length >= MAX_CHOICES}
             onclick={() => question.choices.push({ key: newKey(), name: '' })}
           >
             <PlusIcon />
             {m.editor_add_option()}
           </Button>
+          {#if question.choices.length >= MAX_CHOICES}
+            <p class="text-sm text-muted-foreground" role="status">
+              {m.editor_options_limit({ count: MAX_CHOICES })}
+            </p>
+          {/if}
         {/if}
       </div>
     {:else if question.type === 'NUMERIC'}

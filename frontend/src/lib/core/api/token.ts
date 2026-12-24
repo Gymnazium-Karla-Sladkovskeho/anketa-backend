@@ -1,8 +1,11 @@
-import { browser } from '$app/environment';
+import { readStored, removeStored, writeStored } from '$lib/core/utils/session-storage';
 
 /**
- * Kept in sessionStorage, so it survives a reload but not closing the tab. Scripts on the page
- * can read it; an HttpOnly cookie would be safer but needs support in the backend.
+ * Kept in sessionStorage, so it survives a reload but not closing the tab. Any script on the
+ * page can read it, see documentation/dev/adr/0005-session-storage.md.
+ *
+ * TODO(session-storage): remove the stored token and user once the backend offers an HttpOnly
+ * cookie or a refresh token.
  */
 const STORAGE_KEY = 'access-token';
 
@@ -13,21 +16,28 @@ let token: Token | null = restore();
 let expired = false;
 
 function restore(): Token | null {
-  const saved = browser && sessionStorage.getItem(STORAGE_KEY);
-  if (!saved) return null;
-  const stored: Token = JSON.parse(saved);
-  return stored.expiresAt > Date.now() ? stored : null;
+  return readStored(STORAGE_KEY, isUsableToken);
+}
+
+/** An expired token is dropped from the storage like a malformed one. */
+function isUsableToken(value: unknown): value is Token {
+  const token = value as Partial<Token> | null;
+  return (
+    typeof token?.value === 'string' &&
+    typeof token.expiresAt === 'number' &&
+    token.expiresAt > Date.now()
+  );
 }
 
 export function setAccessToken(value: string, expiresIn: number) {
   token = { value, expiresAt: Date.now() + expiresIn * 1000 };
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(token));
+  writeStored(STORAGE_KEY, token);
   expired = false;
 }
 
 export function clearAccessToken() {
   token = null;
-  sessionStorage.removeItem(STORAGE_KEY);
+  removeStored(STORAGE_KEY);
   expired = false;
 }
 
@@ -35,6 +45,7 @@ export function getAccessToken(): string | null {
   if (token && token.expiresAt <= Date.now()) {
     token = null;
     expired = true;
+    removeStored(STORAGE_KEY);
   }
   return token?.value ?? null;
 }

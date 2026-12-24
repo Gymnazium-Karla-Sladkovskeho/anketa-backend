@@ -45,11 +45,12 @@
     if (!deleting) return;
     try {
       await templatesApi.remove(deleting.id, deleting.global);
-      toast.success(m.templates_deleted());
-      await invalidateAll();
     } catch {
       toast.error(m.templates_delete_failed());
+      return;
     }
+    toast.success(m.templates_deleted());
+    await invalidateAll().catch(() => {});
   }
 </script>
 

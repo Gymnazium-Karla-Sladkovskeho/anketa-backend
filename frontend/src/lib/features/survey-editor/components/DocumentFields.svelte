@@ -7,7 +7,7 @@
   import { Input } from '$lib/core/ui/input';
   import { m } from '$lib/paraglide/messages';
   import type { DocumentDraft } from '../model/draft.svelte';
-  import { draftQuestion } from '../model/questions';
+  import { draftQuestion, MAX_QUESTIONS } from '../model/questions';
   import QuestionEditor from './QuestionEditor.svelte';
 
   /** Name and questions. `before` and `after` add fields around the name. */
@@ -54,8 +54,14 @@
 <Button
   variant="outline"
   class="h-12! border-dashed bg-card"
+  disabled={draft.questions.length >= MAX_QUESTIONS}
   onclick={() => draft.questions.push(draftQuestion())}
 >
   <PlusIcon />
   {m.editor_add_question()}
 </Button>
+{#if draft.questions.length >= MAX_QUESTIONS}
+  <p class="text-sm text-muted-foreground" role="status">
+    {m.editor_questions_limit({ count: MAX_QUESTIONS })}
+  </p>
+{/if}

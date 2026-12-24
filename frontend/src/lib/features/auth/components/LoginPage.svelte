@@ -12,6 +12,7 @@
   import { login as loginRequest } from '../api/auth.api';
   import { homeFor } from '../model/routes';
   import { session } from '../model/session.svelte';
+  import type { User } from '../model/types';
 
   let login = $state('');
   let password = $state('');
@@ -31,17 +32,21 @@
 
     loading = true;
     error = null;
+    let user: User;
     try {
-      const user = await loginRequest({ login: login.trim(), password });
-      session.signIn(user);
-      await goto(homeFor(user.role));
+      user = await loginRequest({ login: login.trim(), password });
     } catch (e) {
       error = e instanceof ApiError && e.status === 401 ? m.login_failed : m.login_unavailable;
       loading = false;
       // The disabled fields dropped focus; put it back where the user retries.
       await tick();
       passwordInput?.focus();
+      return;
     }
+    session.signIn(user);
+    // The user is signed in; a failed navigation must not look like a failed login.
+    await goto(homeFor(user.role)).catch(() => {});
+    loading = false;
   }
 </script>
 

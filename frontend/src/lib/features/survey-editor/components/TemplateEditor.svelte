@@ -9,6 +9,7 @@
   import { focusFirstInvalid, guardUnsaved } from '$lib/core/utils';
   import { m } from '$lib/paraglide/messages';
   import { DocumentDraft } from '../model/draft.svelte';
+  import { templateSaveError } from '../model/save-error';
   import DocumentFields from './DocumentFields.svelte';
 
   let {
@@ -31,7 +32,7 @@
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || saved) return;
     error = null;
     if (!draft.validate()) {
       error = m.editor_invalid_questions;
@@ -41,13 +42,14 @@
     try {
       await onsave(draft.payload);
       saved = true;
-      toast.success(m.editor_template_saved());
-      await goto(returnHref);
     } catch (e) {
-      error = statusOf(e) === 401 ? m.editor_expired : m.editor_save_failed;
+      error = templateSaveError(statusOf(e));
+      return;
     } finally {
       saving = false;
     }
+    toast.success(m.editor_template_saved());
+    await goto(returnHref).catch(() => {});
   }
 </script>
 
@@ -57,7 +59,7 @@
 />
 
 <form bind:this={form} onsubmit={submit} novalidate aria-busy={saving}>
-  <fieldset class="grid min-w-0 gap-4" disabled={saving}>
+  <fieldset class="grid min-w-0 gap-4" disabled={saving || saved}>
     <DocumentFields {draft} nameLabel={m.editor_template_name()} />
     <FormError text={error?.()} />
     <Button type="submit" class="justify-self-end max-sm:w-full">

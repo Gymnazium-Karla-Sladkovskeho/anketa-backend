@@ -31,12 +31,13 @@
     if (!deleting) return;
     try {
       await groupsApi.remove(deleting.id);
-      toast.success(m.groups_deleted());
-      await invalidateAll();
     } catch (error) {
       // The backend answers 400 when a survey still uses the list.
       toast.error(statusOf(error) === 400 ? m.groups_in_use() : m.groups_delete_failed());
+      return;
     }
+    toast.success(m.groups_deleted());
+    await invalidateAll().catch(() => {});
   }
 </script>
 

@@ -49,11 +49,12 @@
   async function remove() {
     try {
       await surveysApi.remove(id);
-      toast.success(m.pdf_deleted());
-      await goto('/surveys?tab=closed');
     } catch {
       error = m.pdf_delete_failed;
+      return;
     }
+    toast.success(m.pdf_deleted());
+    await goto('/surveys?tab=closed').catch(() => {});
   }
 </script>
 

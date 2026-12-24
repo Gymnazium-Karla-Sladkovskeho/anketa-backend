@@ -6,7 +6,7 @@
   let { data } = $props();
 </script>
 
-{#key `${data.initialGlobal}-${data.initial?.id ?? 'new'}`}
+{#key data.editorKey}
   <SurveyEditor
     initial={data.initial}
     initialGlobal={data.initialGlobal}

@@ -13,8 +13,8 @@ export function guardUnsaved(isDirty: () => boolean) {
 }
 
 /** Keeps view state such as the open tab in the URL, so the back button restores it. */
-export function setSearchParam(name: string, value: string) {
+export async function setSearchParam(name: string, value: string): Promise<void> {
   const url = new URL(page.url);
   url.searchParams.set(name, value);
-  return goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+  await goto(url, { replaceState: true, keepFocus: true, noScroll: true }).catch(() => {});
 }
