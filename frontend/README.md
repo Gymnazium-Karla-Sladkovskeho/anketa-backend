@@ -4,94 +4,70 @@ School survey application for Gymnázium Karla Sladkovského. The frontend is de
 
 ## Run locally
 
-You need Docker (running), Node.js 22.12 or newer and JDK 21.
+You need Docker (running), Node.js 22.12 or newer, JDK 21 and [`just`](https://just.systems/). Run `just --list` in the repository root to see all available commands.
 
 ### Just looking at the frontend
 
 For backend developers and anyone who only wants to see the frontend:
 
 1. Start Docker. On macOS and Windows that is Docker Desktop; it may already run in the background with only an icon in the menu bar or the system tray.
-2. From the repository root, run `./frontend/dev/start.sh`. On Windows use Git Bash, or follow [Step by step](#step-by-step-windows-or-without-the-script).
-3. Open the address it prints, usually <http://localhost:5173>, and sign in as `admin`, `ucitel1` or `student1` with the password `test`. All demo accounts are listed in [Demo data](#demo-data).
-4. Ctrl+C stops everything.
+2. Install the frontend dependencies once, and again after `package-lock.json` changes:
+
+   ```sh
+   just frontend-install
+   ```
+
+3. Run `just dev`. It starts PostgreSQL, the Kotlin backend and the frontend, whose address it prints at the end (usually <http://localhost:5173>). On Windows use Git Bash, or follow [Step by step](#step-by-step-windows-or-separate-terminals).
+4. After the backend prints `Responding at http://0.0.0.0:8080`, load the demo data once in another terminal:
+
+   ```sh
+   just demo-data
+   ```
+
+5. Open <http://localhost:5173> and sign in as `admin`, `ucitel1` or `student1` with the password `test`. All demo accounts are listed in [Demo data](#demo-data).
+6. Ctrl+C stops the backend and frontend; PostgreSQL keeps running. Stop it with `just db-down`; the data stays in the Docker volume.
 
 Users, classes, student lists and templates work. Surveys are not in the backend on `main` yet, so their screens say that the section is not available.
 
 If templates fail to load, your local database is older than they are: the backend does not update existing tables by itself. Apply the newest script from `backend/src/main/resources/db/migration` once, see [Database migrations](../backend/README.md#database-migrations).
 
-### With the script (macOS, Linux, Git Bash on Windows)
+### Step by step (Windows, or separate terminals)
 
-From the repository root:
-
-```sh
-./frontend/dev/start.sh
-```
-
-It starts the PostgreSQL container, the Kotlin backend and the frontend, whose address it prints at the end (usually <http://localhost:5173>). An empty database gets the demo data below. When another PostgreSQL already uses the port from `.env`, the container gets the next free one. Ctrl+C stops everything; the data stays for the next start.
-
-### Step by step (Windows, or without the script)
-
-Run each step in its own terminal, starting in the repository root. The commands are the same in PowerShell, cmd and bash, except where a Windows form is given.
+Run each step in its own terminal, from the repository root. The `just` recipes work in PowerShell, cmd and bash.
 
 1. Database:
 
    ```sh
-   docker compose up -d --wait postgres
+   just db
    ```
 
 2. Backend. Wait for `Responding at http://0.0.0.0:8080`; the first start downloads Gradle and takes a few minutes. It also creates the tables.
 
    ```sh
-   cd backend
-   ./gradlew run
+   just backend
    ```
-
-   On Windows the second command is `.\gradlew.bat run`.
 
 3. Demo data, only once, into an empty database (see [Demo data](#demo-data)):
 
    ```sh
-   docker compose cp frontend/dev/demo-data.sql postgres:/tmp/demo-data.sql
-   docker compose exec postgres psql -U user -d gykasDB -v ON_ERROR_STOP=1 -f /tmp/demo-data.sql
+   just demo-data
    ```
 
-   `user` and `gykasDB` are `POSTGRES_USER` and `POSTGRES_DB` from `.env`.
-
-4. Frontend, then open <http://localhost:5173>. `npm ci` is needed the first time and after `package-lock.json` changes.
+4. Frontend. Install dependencies first if you have not already (`just frontend-install`), then start the dev server and open <http://localhost:5173>.
 
    ```sh
-   cd frontend
-   npm ci
-   npm run dev
+   just frontend
    ```
 
-To stop, press Ctrl+C in the backend and frontend terminals, then run `docker compose stop`. The data stays in the Docker volume.
+To stop, press Ctrl+C in the backend and frontend terminals, then run `just db-down`. The data stays in the Docker volume.
 
-If another PostgreSQL already uses port 5432, start the container on a free port, here 5433, and use the same port every time. In step 1, depending on the shell:
+If another PostgreSQL already uses port 5432, change `POSTGRES_PORT` in the root `.env` to a free port, for example `5433`, before starting. Docker Compose and the backend both read that file.
 
-```sh
-POSTGRES_PORT=5433 docker compose up -d --wait postgres
-```
-
-```powershell
-$env:POSTGRES_PORT=5433; docker compose up -d --wait postgres
-```
-
-```bat
-set POSTGRES_PORT=5433 && docker compose up -d --wait postgres
-```
-
-In step 2, tell the backend the same port (on Windows `.\gradlew.bat` instead of `./gradlew`):
-
-```sh
-./gradlew run --args="-P:postgres.port=5433"
-```
-
-The Vite proxy forwards `/api` to `http://localhost:8080`. To use another backend address, copy `frontend/.env.example` to `frontend/.env.local`, set `API_PROXY_TARGET` and restart `npm run dev`. `start.sh` ignores that setting and always uses the backend it started. A forgotten `frontend/.env.local` is the usual reason why a manually started frontend talks to the wrong backend, so check it when sign-in fails.
+The Vite proxy forwards `/api` to `http://localhost:8080`. To use another backend address, copy `frontend/.env.example` to `frontend/.env.local`, set `API_PROXY_TARGET` and restart the frontend. A forgotten `frontend/.env.local` is the usual reason why the frontend talks to the wrong backend, so check it when sign-in fails.
 
 ### Demo data
 
-`dev/demo-data.sql` fills a local database with an administrator, teachers, classes, students and student lists, all invented. The password of every account is `test`, so never load the file outside local development. `start.sh` loads it into an empty database; without the script use step 3 above.
+`dev/demo-data.sql` fills a local database with an administrator, teachers, classes, students and student lists, all invented. The password of every account is `test`, so never load the file outside local development. `just demo-data` loads it into an empty database once the backend has created the tables.
 
 | Username | Account |
 | --- | --- |
@@ -150,7 +126,7 @@ src/
     └── assets/               # SVG branding, favicon and login background
 
 messages/                     # cs.json and en.json interface texts
-dev/                          # start.sh and demo data for local development
+dev/                          # demo data for local development
 docs/api/                     # API contract notes and sources of truth
 ```
 
@@ -210,11 +186,14 @@ Frontend role guards control navigation. The backend must independently enforce 
 
 The frontend uses the Kotlin API. The backend serves every route under `/api` (ADR-0003), so the Vite development proxy forwards `/api/...` unchanged. For deployment, forward `/api` unchanged at the reverse proxy or set `VITE_API_URL` to the backend URL and configure CORS for the frontend origin and `Authorization` header.
 
+From the repository root:
+
 ```sh
-npm run check
-npm run lint
-npm run build
+just test
+just build
 ```
+
+`just test` runs the backend tests, frontend type-check and lint; `just build` builds the backend and frontend.
 
 Verify API changes against a running Kotlin backend. See [API notes](docs/api/README.md) for backend coverage and limitations.
 

@@ -12,10 +12,12 @@ and serves as the template for new features. Starter plugins are wired in minima
 
 ## Quickstart
 
-Prerequisites: JDK 21 (Gradle auto-provisions a toolchain via the foojay resolver if needed) and a
-PostgreSQL database. The database runs from the compose file **one folder above** this project
-(`../docker-compose.yml`, credentials in `../.env` — the backend reads the same file automatically
-via a Gradle dotenv plugin, nothing to export):
+Prerequisites: JDK 21 (Gradle auto-provisions a toolchain via the foojay resolver if needed), a
+PostgreSQL database and [`just`](https://just.systems/). From the repository root, the root
+`justfile` wraps the common commands: `just db`, `just backend`, `just test`, `just build`. The
+database runs from the compose file **one folder above** this project (`../docker-compose.yml`,
+credentials in `../.env` — the backend reads the same file automatically via a Gradle dotenv plugin,
+nothing to export). The direct commands are:
 
 ```bash
 # from the repository root (one folder up)
