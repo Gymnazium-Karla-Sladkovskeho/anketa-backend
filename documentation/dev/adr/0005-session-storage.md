@@ -1,13 +1,15 @@
 # ADR-0005: Keep the frontend session in sessionStorage for now
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
+- **Confirmed:** accepted by the team in chat 2026-12-25
 - **Related:** !25 (frontend redesign), ADR-0003 (one origin for the API and the frontend)
 
 ## Context
 
-The backend answers a login with a JWT in the response body. It is valid for 24 hours, there is no
-refresh token and the backend cannot revoke it. The frontend sends it in the `Authorization` header.
+The backend answers a login with a JWT in the response body. It is currently valid for 1 hour
+(`JwtProviderImpl.durationSeconds = 3600`), there is no refresh token and the backend cannot revoke
+it. The frontend sends it in the `Authorization` header.
 
 The token used to live in memory only, so every page reload signed the user out and lost the page
 they were on. Where the browser keeps the token decides who can read it:
@@ -40,7 +42,7 @@ cookie or a refresh token; the stored token and user are then removed.
 ## Consequences
 
 - A reload keeps the user signed in; a new tab asks for the password.
-- A successful XSS attack can steal a token that works for up to 24 hours, also after signing out.
+- A successful XSS attack can steal a token that works for up to 1 hour, also after signing out.
   With the token in memory such a script could still act as the user, but copying the token would be
   harder. We rely on Svelte escaping all output: `{@html}` must not be used with user content.
 - Some browsers restore `sessionStorage` when a closed tab or window is reopened, so on shared
