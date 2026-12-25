@@ -41,8 +41,5 @@ class TeacherService(
         return true
     }
 
-    suspend fun delete(id: Int): Boolean {
-        teacherRepository.findById(id) ?: return false
-        return teacherRepository.delete(id)
-    }
+    suspend fun delete(id: Int): Boolean = teacherRepository.delete(id)
 }

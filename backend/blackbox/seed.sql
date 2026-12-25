@@ -74,3 +74,22 @@ INSERT INTO poll_templates (poll_creators_id, name, is_global, questions) VALUES
     (3, 'Hodnocení výuky', false,
      '[{"type":"NUMERIC","name":"Celková známka","mandatory":true}]'),
     (2, 'Poškozená šablona', false, 'not json');
+
+-- Teacher 100 owns a student list, a poll with a question, an option and an answer,
+-- so that deleting the teacher exercises every cascade. Explicit ids stay clear of
+-- the ids that tests create through the API.
+INSERT INTO users (id, first_name, last_name, password_hash, uuid) VALUES
+    (100, 'Odchozí', 'Testovací',
+     '$argon2i$v=19$m=65536,t=10,p=1$ZmRzZmRzZnNkZ2doZ2RzZmZmYmdi$lCmQaHQYrLyGpROzRJdMxw',
+     'odchozi.testovaci');
+INSERT INTO poll_creators (id) VALUES (100);
+INSERT INTO teachers (id, is_active) VALUES (100, true);
+INSERT INTO student_lists (id, poll_creators_id, name) VALUES (100, 100, 'odchozi-list');
+INSERT INTO student_lists_students (student_lists_id, students_id) VALUES (100, 1);
+INSERT INTO polls (id, poll_creators_id, student_lists_id, name, start_date, end_date) VALUES
+    (100, 100, 100, 'Odchozí anketa', '2026-01-01', '2026-01-31');
+INSERT INTO questions (id, polls_id, title, is_mandatory, type) VALUES (100, 100, 'Tempo', true, 1);
+INSERT INTO close_question_options (text, id) VALUES (1, 100);
+INSERT INTO answers (id, students_id, users_id, polls_id, answer) VALUES (100, 1, 1, 100, '1');
+INSERT INTO poll_templates (poll_creators_id, name, is_global, questions) VALUES
+    (100, 'Odchozí šablona', false, '[]');
