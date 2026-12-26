@@ -1540,10 +1540,8 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/id_poll_resp"
-                  }
+                  "type": "object",
+                  "$ref": "#/components/schemas/id_poll_resp_scroll"
                 }
               }
             }
@@ -2177,24 +2175,38 @@
           "answers"
         ]
       },
-      "id_poll_resp": {
+      "id_poll_resp_scroll": {
         "type": "object",
         "properties": {
-          "id": {
+          "page": {
             "type": "number"
           },
-          "answers": {
+          "total_pages": {
+            "type":"number"
+          },
+          "page_size": {
+            "type": "number"
+          },
+          "payload": {
             "type": "array",
             "items": {
               "type": "object",
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "number"
+              "properties": {
+                "answers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
                 }
-              ],
+              },
               "required": [
                 "answer"
               ]
