@@ -1,7 +1,11 @@
 package cz.cvut.fit.gykas.features.poll.infrastructure
 
+import cz.cvut.fit.gykas.features.poll.domain.Poll
 import cz.cvut.fit.gykas.features.pollcreator.infrastructure.PollCreatorEntity
 import cz.cvut.fit.gykas.features.pollcreator.infrastructure.PollCreators
+import cz.cvut.fit.gykas.features.question.infrastructure.QuestionEntity
+import cz.cvut.fit.gykas.features.question.infrastructure.Questions
+import cz.cvut.fit.gykas.features.question.infrastructure.toDomain
 import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentListEntity
 import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentLists
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
@@ -25,4 +29,14 @@ class PollEntity(id: EntityID<Int>) : IntEntity(id) {
     var name by Polls.name
     var startDate by Polls.startDate
     var endDate by Polls.endDate
+
+    val questions by QuestionEntity referrersOn Questions.poll
 }
+
+fun PollEntity.toDomain() = Poll(
+    id.value,
+    name,
+    startDate,
+    endDate,
+    questions.map { it.toDomain() }
+)

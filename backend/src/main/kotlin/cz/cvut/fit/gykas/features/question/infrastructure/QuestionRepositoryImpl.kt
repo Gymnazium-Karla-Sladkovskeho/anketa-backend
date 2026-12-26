@@ -1,0 +1,36 @@
+package cz.cvut.fit.gykas.features.question.infrastructure
+
+import cz.cvut.fit.gykas.core.database.dbQuery
+import cz.cvut.fit.gykas.features.poll.infrastructure.PollEntity
+import cz.cvut.fit.gykas.features.question.domain.Question
+import cz.cvut.fit.gykas.features.question.domain.QuestionRepository
+import cz.cvut.fit.gykas.features.student.infrastructure.StudentEntity
+import kotlin.reflect.KClass
+
+class QuestionRepositoryImpl : QuestionRepository {
+    override suspend fun create(
+        pollId: Int,
+        name: String,
+        isMandatory: Boolean,
+        type: KClass<out Question>,
+        choices: List<String>
+    ): Question = dbQuery {
+        QuestionEntity.new {
+            this.title = name
+            this.isMandatory = isMandatory
+            this.type = mapToInfraType(type)
+            this.poll = PollEntity[pollId]
+        }.also {
+            for (choice in choices) {
+                CloseQuestionOptionEntity.new {
+                    this.text = choice
+                    this.question = it
+                }
+            }
+        }.toDomain()
+    }
+
+    override suspend fun delete(questionId: Int) = dbQuery {
+        QuestionEntity.findById(questionId)?.also { it.delete() } != null
+    }
+}

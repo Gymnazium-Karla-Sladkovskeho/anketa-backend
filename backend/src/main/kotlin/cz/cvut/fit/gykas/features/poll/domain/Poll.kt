@@ -1,6 +1,10 @@
 package cz.cvut.fit.gykas.features.poll.domain
 
 import cz.cvut.fit.gykas.features.question.domain.Question
-import java.util.Date
+import kotlinx.datetime.LocalDate
 
-data class Poll(val name: String, val from: Date, val to: Date, val questions: List<Question>)
+data class Poll(val id: Int,
+                val name: String,
+                val from: LocalDate,
+                val to: LocalDate,
+                val questions: List<Question>)

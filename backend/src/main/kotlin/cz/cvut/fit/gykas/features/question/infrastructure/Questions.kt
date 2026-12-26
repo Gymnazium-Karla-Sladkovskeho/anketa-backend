@@ -2,13 +2,15 @@ package cz.cvut.fit.gykas.features.question.infrastructure
 
 import cz.cvut.fit.gykas.features.poll.infrastructure.PollEntity
 import cz.cvut.fit.gykas.features.poll.infrastructure.Polls
+import cz.cvut.fit.gykas.features.question.domain.Question
+import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
 import org.jetbrains.exposed.v1.dao.IntEntity
 import org.jetbrains.exposed.v1.dao.IntEntityClass
 
 object Questions : IntIdTable("questions", "id") {
-    val poll = reference("polls_id", Polls)
+    val poll = reference("polls_id", Polls, onDelete = ReferenceOption.CASCADE)
     val title = text("title")
     val isMandatory = bool("is_mandatory")
     val type = integer("type")
@@ -20,4 +22,16 @@ class QuestionEntity(id: EntityID<Int>) : IntEntity(id) {
     var title by Questions.title
     var isMandatory by Questions.isMandatory
     var type by Questions.type
+
+    val closeQuestionOptions by CloseQuestionOptionEntity referrersOn CloseQuestionOptions.question
+}
+
+fun QuestionEntity.toDomain() = when (mapToDomainType(this.type)) {
+    Question.Open::class -> Question.Open(id.value, title, isMandatory)
+    Question.Close::class -> Question.Close(id.value,
+        title,
+        closeQuestionOptions.map { it.toDomain() },
+        isMandatory)
+    Question.Numeric::class -> Question.Numeric(id.value, title, isMandatory)
+    else -> throw IllegalArgumentException("Question type $type is not supported")
 }

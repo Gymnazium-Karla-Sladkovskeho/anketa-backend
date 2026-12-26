@@ -4,17 +4,19 @@ import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 sealed class Question {
+    abstract val id: Int
     abstract val name: String
-
     abstract val mandatory: Boolean
 
     @Serializable
     @SerialName("OPEN")
     data class Open(
+        @Transient override val id: Int = 0,
         override val name: String,
         @EncodeDefault override val mandatory: Boolean = false,
     ) : Question()
@@ -22,6 +24,7 @@ sealed class Question {
     @Serializable
     @SerialName("CLOSE")
     data class Close(
+        @Transient override val id: Int = 0,
         override val name: String,
         val choices: List<Choice>,
         @EncodeDefault override val mandatory: Boolean = false,
@@ -30,6 +33,7 @@ sealed class Question {
     @Serializable
     @SerialName("NUMERIC")
     data class Numeric(
+        @Transient override val id: Int = 0,
         override val name: String,
         @EncodeDefault override val mandatory: Boolean = false,
     ) : Question()
