@@ -1140,17 +1140,38 @@
         "parameters": [
           {
             "in": "query",
-            "name": "groups",
+            "name": "ended",
             "style": "form",
             "explode": false,
             "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
+              "type": "boolean"
             },
             "required": false,
-            "description": "seznam identifikátorů seznamů studentů, které se zobrazí, pokud není zadán, zobrazí se všechny dostupné skupiny"
+            "description": "pokud je true, zobrazí se jen ukončené ankety, pokud je false, zobrazí se jen probíhající ankety, pokud je null, zobrazí se všechny ankety"
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "description": "pokud je vyplněno, zobrazí se jen ankety, které začaly později než (včetně) tohoto dne"
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "description": "pokud je vyplněno, zobrazí se jen ankety, které skončily dříve než (včetně) tohoto dne"
           }
         ],
         "responses": {
@@ -1989,6 +2010,9 @@
           "teacher": {
             "type": "object",
             "$ref": "#/components/schemas/id_teacher"
+          },
+          "student_list": {
+            "type": "number"
           }
         },
         "required": [
@@ -2091,6 +2115,9 @@
             "type": "string",
             "format": "date-time"
           },
+          "student_list": {
+            "type": "number"
+          },
           "questions": {
             "type": "array",
             "items": {
@@ -2113,6 +2140,9 @@
           "to": {
             "type": "string",
             "format": "date-time"
+          },
+          "student_list": {
+            "type": "number"
           },
           "questions": {
             "type": "array",
