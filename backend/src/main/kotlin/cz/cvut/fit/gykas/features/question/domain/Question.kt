@@ -6,7 +6,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
-@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 sealed class Question {
     abstract val id: Int

@@ -16,17 +16,24 @@ sealed interface PollWriteResult {
 }
 
 class PollService(private val pollRepository: PollRepository, private val questionRepository: QuestionRepository) {
-    suspend fun findPaginated(page: PageRequest): Page<Poll> =
-        pollRepository.findPaginated(page)
+    suspend fun findAllPaginatedOfTeachers(teacherIds: List<Int>?, page: PageRequest): Page<Poll> =
+        if (teacherIds == null) pollRepository.findAllPaginated(page)
+        else pollRepository.findAllPaginatedOfTeachers(teacherIds, page)
 
-    suspend fun findPaginatedForStudent(page: PageRequest, studentId: Int): Page<Poll> =
-        pollRepository.findPaginatedForStudent(page, studentId)
+    suspend fun findById(id: Int): Poll? =
+        pollRepository.findById(id)
+
+    suspend fun findAllPaginatedOfStudent(page: PageRequest, studentId: Int): Page<Poll> =
+        pollRepository.findPaginatedOfStudent(page, studentId)
+
+    suspend fun findByIdOfStudent(id: Int, studentId: Int) =
+        pollRepository.findByIdOfStudent(id, studentId)
 
     suspend fun findAllOfPollCreator(ended: Boolean?, from: LocalDate?, to: LocalDate?, pollCreatorId: Int) =
         pollRepository.findAllOfPollCreator(ended, from, to, pollCreatorId)
 
-    suspend fun findOfPollCreator(id: Int): Poll? =
-        pollRepository.findById(id)
+    suspend fun findByIdOfPollCreator(id: Int, pollCreatorId: Int) =
+        pollRepository.findByIdOfPollCreator(id, pollCreatorId)
 
     suspend fun create(
         name: String,
@@ -51,7 +58,7 @@ class PollService(private val pollRepository: PollRepository, private val questi
                 )
             }
 
-            return PollWriteResult.Created(findOfPollCreator(id)!!)
+            return PollWriteResult.Created(findById(id)!!)
         }
     }
 
@@ -61,20 +68,19 @@ class PollService(private val pollRepository: PollRepository, private val questi
     suspend fun patchOfPollCreator(
         id: Int,
         name: String?,
-        from: LocalDate?,
         to: LocalDate?,
         studentListId: Int?,
         questions: List<Question>?,
         pollCreatorId: Int
-    ): PollWriteResult = findOfPollCreator(id)?.let {
-        val nextFrom = from ?: it.from
+    ): PollWriteResult = findById(id)?.let {
+        val nextFrom = it.from
         val nextTo = to ?: it.to
 
         if (nextTo <= nextFrom) {
             return PollWriteResult.Invalid
         }
 
-        if (!pollRepository.patchOfPollCreator(id, name, from, to, studentListId, pollCreatorId)) {
+        if (!pollRepository.patchOfPollCreator(id, name, to, studentListId, pollCreatorId)) {
             return@let PollWriteResult.Invalid
         }
 

@@ -21,6 +21,7 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.innerJoin
 import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.jdbc.select
@@ -30,13 +31,24 @@ import kotlin.time.Clock
 class PollRepositoryImpl : PollRepository {
     private val filterByPollCrator: (Int) -> Op<Boolean> = { cr -> Polls.pollCreator eq cr }
 
-    override suspend fun findPaginated(page: PageRequest): Page<Poll> = dbQuery {
+    override suspend fun findAllPaginated(page: PageRequest): Page<Poll> = dbQuery {
         Polls.selectAll().paginate(page) {
             PollEntity.wrapRow(this).toDomain()
         }
     }
 
-    override suspend fun findPaginatedForStudent(
+    override suspend fun findAllPaginatedOfTeachers(
+        teacherIds: List<Int>,
+        page: PageRequest
+    ): Page<Poll> = dbQuery {
+        Polls.selectAll()
+            .where { Polls.pollCreator inList teacherIds }
+            .paginate(page) {
+            PollEntity.wrapRow(this).toDomain()
+        }
+    }
+
+    override suspend fun findPaginatedOfStudent(
         page: PageRequest,
         studentId: Int
     ): Page<Poll> = dbQuery {
@@ -49,6 +61,20 @@ class PollRepositoryImpl : PollRepository {
             .paginate(page) {
                 PollEntity.wrapRow(this).toDomain()
             }
+    }
+
+    override suspend fun findByIdOfStudent(id: Int, studentId: Int) = dbQuery {
+        Polls.innerJoin(
+            otherTable = StudentListsStudents,
+            onColumn = { Polls.studentList },
+            otherColumn = { StudentListsStudents.studentList }
+        ).select(Polls.columns)
+            .where { StudentListsStudents.studentId eq studentId and (Polls.id eq id) }
+            .toList()
+            .map {
+                PollEntity.wrapRow(it).toDomain()
+            }
+            .firstOrNull()
     }
 
     override suspend fun findById(id: Int): Poll? = dbQuery {
@@ -107,7 +133,6 @@ class PollRepositoryImpl : PollRepository {
     override suspend fun patchOfPollCreator(
         id: Int,
         name: String?,
-        from: LocalDate?,
         to: LocalDate?,
         studentListId: Int?,
         pollCreatorId: Int
@@ -115,7 +140,6 @@ class PollRepositoryImpl : PollRepository {
         PollEntity.find { (Polls.id eq id and filterByPollCrator(pollCreatorId)) }
             .firstOrNull()?.apply {
                 name?.let { this.name = it }
-                from?.let { startDate = it }
                 to?.let { endDate = it }
                 studentListId?.let { studentList = StudentListEntity[it] }
             } ?: return@dbQuery false

@@ -12,8 +12,14 @@ import cz.cvut.fit.gykas.features.auth.domain.UserRepository
 import cz.cvut.fit.gykas.features.auth.infrastructure.UserRepositoryImpl
 import cz.cvut.fit.gykas.features.auth.presentation.authModule
 import cz.cvut.fit.gykas.features.auth.presentation.loginModule
+import cz.cvut.fit.gykas.features.poll.application.PollService
+import cz.cvut.fit.gykas.features.poll.domain.PollRepository
+import cz.cvut.fit.gykas.features.poll.infrastructure.PollRepositoryImpl
+import cz.cvut.fit.gykas.features.poll.presentation.pollModule
 import cz.cvut.fit.gykas.features.pollcreator.domain.PollCreatorRepository
 import cz.cvut.fit.gykas.features.pollcreator.infrastructure.PollCreatorRepositoryImpl
+import cz.cvut.fit.gykas.features.question.domain.QuestionRepository
+import cz.cvut.fit.gykas.features.question.infrastructure.QuestionRepositoryImpl
 import cz.cvut.fit.gykas.features.student.application.ClassService
 import cz.cvut.fit.gykas.features.student.application.StudentService
 import cz.cvut.fit.gykas.features.student.domain.ClassRepository
@@ -50,6 +56,7 @@ fun Application.module() {
         provide { StudentListService(resolve()) }
         provide { TeacherService(resolve(), resolve(), resolve(), resolve()) }
         provide { TemplateService(resolve()) }
+        provide { PollService(resolve(), resolve()) }
         provide<TeacherRepository> { TeacherRepositoryImpl() }
         provide<TemplateRepository> { TemplateRepositoryImpl() }
         provide<PollCreatorRepository> { PollCreatorRepositoryImpl() }
@@ -57,6 +64,8 @@ fun Application.module() {
         provide<ClassRepository> { ClassRepositoryImpl() }
         provide<StudentRepository> { StudentRepositoryImpl() }
         provide<StudentListRepository> { StudentListRepositoryImpl() }
+        provide<PollRepository> { PollRepositoryImpl() }
+        provide<QuestionRepository> { QuestionRepositoryImpl() }
         provide { AuthService(resolve(), resolve(), resolve()) }
     }
 
@@ -71,6 +80,7 @@ fun Application.module() {
     val studentListService: StudentListService by dependencies
     val teacherService: TeacherService by dependencies
     val templateService: TemplateService by dependencies
+    val pollService: PollService by dependencies
 
     routing {
         // API endpoints live under /api; the frontend calls this prefix.
@@ -96,6 +106,9 @@ fun Application.module() {
             }
             route("/template") {
                 authenticate("auth") { templateModule(templateService, authService) }
+            }
+            route("/poll") {
+                authenticate("auth") { pollModule(pollService, authService) }
             }
         }
 

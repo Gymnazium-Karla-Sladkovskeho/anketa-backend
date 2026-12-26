@@ -8,6 +8,8 @@ import cz.cvut.fit.gykas.features.question.infrastructure.Questions
 import cz.cvut.fit.gykas.features.question.infrastructure.toDomain
 import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentListEntity
 import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentLists
+import cz.cvut.fit.gykas.features.teacher.domain.Teacher
+import cz.cvut.fit.gykas.features.teacher.infrastructure.toDomain
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
 import org.jetbrains.exposed.v1.dao.IntEntity
@@ -38,5 +40,10 @@ fun PollEntity.toDomain() = Poll(
     name,
     startDate,
     endDate,
-    questions.map { it.toDomain() }
+    questions.map { it.toDomain() },
+    with(pollCreator) {
+        teacher?.toDomain() ?: user.let {
+            Teacher(id.value, it.firstName, it.lastName, it.uuid, active = true)
+        }
+    } // °,...,° evil hack cuz poll creator is not necessarily a teacher, admin is always active
 )

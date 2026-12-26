@@ -2,14 +2,13 @@ package cz.cvut.fit.gykas.features.poll.domain
 
 import cz.cvut.fit.gykas.core.pagination.Page
 import cz.cvut.fit.gykas.core.pagination.PageRequest
-import cz.cvut.fit.gykas.features.question.domain.Question
-import cz.cvut.fit.gykas.features.studentlist.domain.ExplicitStudentList
-import cz.cvut.fit.gykas.features.teacher.domain.Teacher
 import kotlinx.datetime.LocalDate
 
 interface PollRepository {
-    suspend fun findPaginated(page: PageRequest): Page<Poll>
-    suspend fun findPaginatedForStudent(page: PageRequest, studentId: Int): Page<Poll>
+    suspend fun findAllPaginated(page: PageRequest): Page<Poll>
+    suspend fun findAllPaginatedOfTeachers(teacherIds: List<Int>, page: PageRequest): Page<Poll>
+    suspend fun findPaginatedOfStudent(page: PageRequest, studentId: Int): Page<Poll>
+    suspend fun findByIdOfStudent(id: Int, studentId: Int): Poll?
     suspend fun findById(id: Int): Poll?
     suspend fun findByIdOfPollCreator(id: Int, pollCreatorId: Int): Poll?
     suspend fun findAllOfPollCreator(ended: Boolean?,
@@ -24,7 +23,6 @@ interface PollRepository {
     suspend fun deleteOfPollCreator(id: Int, pollCreatorId: Int): Boolean
     suspend fun patchOfPollCreator(id: Int,
                                    name: String?,
-                                   from: LocalDate?,
                                    to: LocalDate?,
                                    studentListId: Int?,
                                    pollCreatorId: Int): Boolean
