@@ -20,4 +20,4 @@ fun AnswerValue.toDto(): AnswerValueDto =
     }
 
 fun Answer.toAnswerResponse(): AnswerResponse =
-    AnswerResponse(this.answers.map { it.toDto() })
+    AnswerResponse(this.answers.map { it?.toDto() })

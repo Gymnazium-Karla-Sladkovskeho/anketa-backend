@@ -8,6 +8,10 @@ import cz.cvut.fit.gykas.features.student.infrastructure.StudentEntity
 import kotlin.reflect.KClass
 
 class QuestionRepositoryImpl : QuestionRepository {
+    override suspend fun findById(id: Int): Question? = dbQuery {
+        QuestionEntity.findById(id)?.toDomain()
+    }
+
     override suspend fun create(
         pollId: Int,
         name: String,

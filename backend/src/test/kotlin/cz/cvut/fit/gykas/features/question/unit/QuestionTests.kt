@@ -33,9 +33,9 @@ class QuestionTests {
 
         assertEquals(
             listOf(
-                Question.Open("Co se ti líbilo?"),
-                Question.Close("Tempo", listOf(Choice("pomalé"), Choice("rychlé")), mandatory = true),
-                Question.Numeric("Známka"),
+                Question.Open(name = "Co se ti líbilo?"),
+                Question.Close(name = "Tempo", choices = listOf(Choice("pomalé"), Choice("rychlé")), mandatory = true),
+                Question.Numeric(name = "Známka"),
             ),
             questions
         )
@@ -43,7 +43,7 @@ class QuestionTests {
 
     @Test
     fun encodesTypeAndMandatoryEvenWhenFalse() {
-        val encoded = json.parseToJsonElement(json.encodeToString<List<Question>>(listOf(Question.Open("Otázka"))))
+        val encoded = json.parseToJsonElement(json.encodeToString<List<Question>>(listOf(Question.Open(name = "Otázka"))))
         val question = encoded.jsonArray.single().jsonObject
 
         assertEquals("OPEN", question["type"]?.jsonPrimitive?.content)
@@ -60,42 +60,42 @@ class QuestionTests {
     @Test
     fun normalizedTrimsTexts() {
         assertEquals(
-            Question.Close("Tempo", listOf(Choice("pomalé")), mandatory = true),
-            Question.Close("  Tempo ", listOf(Choice(" pomalé ")), mandatory = true).normalized()
+            Question.Close(name = "Tempo", choices = listOf(Choice("pomalé")), mandatory = true),
+            Question.Close(name = "  Tempo ", choices = listOf(Choice(" pomalé ")), mandatory = true).normalized()
         )
     }
 
     @Test
     fun normalizedRejectsBlankNameAndBadChoices() {
-        assertNull(Question.Open("   ").normalized())
-        assertNull(Question.Close("Tempo", emptyList()).normalized())
-        assertNull(Question.Close("Tempo", listOf(Choice("ok"), Choice("  "))).normalized())
+        assertNull(Question.Open(name = "   ").normalized())
+        assertNull(Question.Close(name = "Tempo", choices = emptyList()).normalized())
+        assertNull(Question.Close(name = "Tempo", choices = listOf(Choice("ok"), Choice("  "))).normalized())
     }
 
     @Test
     fun normalizedRejectsControlCharactersAndBrokenUnicode() {
-        assertNull(Question.Open("Otázka\u0000").normalized())
-        assertNull(Question.Open("Řádek\nřádek").normalized())
-        assertNull(Question.Open("\ud800").normalized())
-        assertNull(Question.Open("x\udc00").normalized())
-        assertNull(Question.Close("Tempo", listOf(Choice("ok\u0007"))).normalized())
-        assertEquals(Question.Open("Nálada 😀"), Question.Open("Nálada 😀").normalized())
+        assertNull(Question.Open(name = "Otázka\u0000").normalized())
+        assertNull(Question.Open(name = "Řádek\nřádek").normalized())
+        assertNull(Question.Open(name = "\ud800").normalized())
+        assertNull(Question.Open(name = "x\udc00").normalized())
+        assertNull(Question.Close(name = "Tempo", choices = listOf(Choice("ok\u0007"))).normalized())
+        assertEquals(Question.Open(name = "Nálada 😀"), Question.Open(name = "Nálada 😀").normalized())
     }
 
     @Test
     fun normalizedEnforcesLengthAndChoiceLimits() {
         assertEquals(
-            Question.Open("a".repeat(Question.MAX_NAME_LENGTH)),
-            Question.Open("a".repeat(Question.MAX_NAME_LENGTH)).normalized()
+            Question.Open(name = "a".repeat(Question.MAX_NAME_LENGTH)),
+            Question.Open(name = "a".repeat(Question.MAX_NAME_LENGTH)).normalized()
         )
-        assertNull(Question.Open("a".repeat(Question.MAX_NAME_LENGTH + 1)).normalized())
-        assertNull(Question.Close("Tempo", listOf(Choice("a".repeat(Question.MAX_CHOICE_LENGTH + 1)))).normalized())
-        assertNull(Question.Close("Tempo", List(Question.MAX_CHOICES + 1) { Choice("$it") }).normalized())
+        assertNull(Question.Open(name = "a".repeat(Question.MAX_NAME_LENGTH + 1)).normalized())
+        assertNull(Question.Close(name = "Tempo", choices = listOf(Choice("a".repeat(Question.MAX_CHOICE_LENGTH + 1)))).normalized())
+        assertNull(Question.Close(name = "Tempo", choices = List(Question.MAX_CHOICES + 1) { Choice("$it") }).normalized())
     }
 
     @Test
     fun normalizedListFailsWhenAnyQuestionIsInvalid() {
-        assertNull(listOf(Question.Open("ok"), Question.Numeric("")).normalized())
+        assertNull(listOf(Question.Open(name = "ok"), Question.Numeric(name = "")).normalized())
         assertEquals(emptyList(), emptyList<Question>().normalized())
     }
 }

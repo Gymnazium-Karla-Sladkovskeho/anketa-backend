@@ -35,42 +35,38 @@ class AnswerService(
                 else -> answer.value in 1..4
             }
 
-            is Question.Open -> true
+            is Question.Open -> answer is AnswerValue.StringVal && answer.value.isNotBlank()
         }
     }
 
-    suspend fun create(questionToAnswer: Map<Int, AnswerValue?>, studentId: Int): AnswerWriteResult {
-        val list = mutableListOf<AnswerValue>()
+    /**
+     * [answers] are paired with [questionIds] by position, so there must be exactly one for every question;
+     * a skipped optional question is an explicit null. Nothing is stored unless all answers are valid.
+     */
+    suspend fun create(questionIds: List<Int>, answers: List<AnswerValue?>, studentId: Int): AnswerWriteResult {
+        if (questionIds.size != answers.size) {
+            return AnswerWriteResult.Invalid
+        }
 
-        val ok = questionToAnswer.all {
-            val question = questionRepository.findById(it.key) ?: return@all false
+        val questionToAnswer = questionIds.zip(answers)
 
-            verifyAnswerToQuestion(it.value, question)
+        val ok = questionToAnswer.all { (questionId, answer) ->
+            val question = questionRepository.findById(questionId) ?: return@all false
+
+            verifyAnswerToQuestion(answer, question)
         }
 
         if (!ok) {
             return AnswerWriteResult.Invalid
         }
 
-        for ((questionId, answer) in questionToAnswer) {
-            if (answer == null) continue
-
-            with(
-                when (answer) {
+        return AnswerWriteResult.Created(Answer(questionToAnswer.map { (questionId, answer) ->
+            when (answer) {
+                null -> null
                 is AnswerValue.IntVal -> answerRepository.create(questionId, studentId, answer.value.toString())
-
-                is AnswerValue.StringVal -> answerRepository.create(questionId, studentId, answer.value).let {
-                    when (it) {
-                        is AnswerValue.IntVal -> AnswerValue.StringVal(it.value.toString())
-                        is AnswerValue.StringVal -> it
-                    } // this is here cuz if student writes number to open question, this fucks up
-                }
-            }) {
-                list.add(this)
+                is AnswerValue.StringVal -> answerRepository.create(questionId, studentId, answer.value)
             }
-        }
-
-        return AnswerWriteResult.Created(Answer(list))
+        }))
     }
 
     suspend fun findAllPaginatedOfPoll(id: Int, page: PageRequest): Page<Answer> =

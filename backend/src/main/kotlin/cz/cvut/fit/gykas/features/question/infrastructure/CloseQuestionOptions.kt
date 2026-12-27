@@ -1,6 +1,5 @@
 package cz.cvut.fit.gykas.features.question.infrastructure
 
-import cz.cvut.fit.gykas.features.question.domain.Choice
 import org.jetbrains.exposed.v1.core.dao.id.CompositeID
 import org.jetbrains.exposed.v1.core.dao.id.CompositeIdTable
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
@@ -18,5 +17,3 @@ class CloseQuestionOptionEntity(id: EntityID<CompositeID>) : CompositeEntity(id)
     var text by CloseQuestionOptions.text
     var question by QuestionEntity referencedOn CloseQuestionOptions.question
 }
-
-fun CloseQuestionOptionEntity.toDomain() = Choice(this.text)

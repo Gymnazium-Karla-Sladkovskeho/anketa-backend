@@ -168,9 +168,8 @@ fun Route.pollModule(pollService: PollService, answerService: AnswerService, aut
 
             return@post call.respond(
                 answerService.create(
-                    poll.questions.map { it.id }
-                        .zip(request.answers.map { it?.toDomain() })
-                        .toMap(),
+                    poll.questions.map { it.id },
+                    request.answers.map { it?.toDomain() },
                     userId
                 ).toStatus()
             )

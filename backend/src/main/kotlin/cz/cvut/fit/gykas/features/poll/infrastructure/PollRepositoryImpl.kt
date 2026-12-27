@@ -19,10 +19,10 @@ import kotlinx.datetime.todayIn
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.innerJoin
+import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -94,8 +94,8 @@ class PollRepositoryImpl : PollRepository {
     ): Array<Poll> = dbQuery {
         with(Clock.System.todayIn(TimeZone.currentSystemDefault())) {
             val endedFilter: Op<Boolean> = ended?.let {
-                if (ended) Polls.endDate greater this
-                else Polls.endDate lessEq this
+                if (ended) Polls.endDate less this
+                else Polls.endDate greaterEq this
             } ?: Op.TRUE
             val fromFilter: Op<Boolean> = from?.let { Polls.startDate greaterEq from } ?: Op.TRUE
             val toFilter: Op<Boolean> = to?.let { Polls.endDate lessEq to } ?: Op.TRUE

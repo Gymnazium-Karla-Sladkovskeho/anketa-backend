@@ -43,7 +43,7 @@ class PollService(private val pollRepository: PollRepository, private val questi
         pollCreatorId: Int,
         questions: List<Question>
     ): PollWriteResult {
-        if (to <= from) {
+        if (name.isBlank() || to < from) {
             return PollWriteResult.Invalid
         }
 
@@ -72,16 +72,16 @@ class PollService(private val pollRepository: PollRepository, private val questi
         studentListId: Int?,
         questions: List<Question>?,
         pollCreatorId: Int
-    ): PollWriteResult = findById(id)?.let {
+    ): PollWriteResult = findByIdOfPollCreator(id, pollCreatorId)?.let {
         val nextFrom = it.from
         val nextTo = to ?: it.to
 
-        if (nextTo <= nextFrom) {
+        if (name?.isBlank() == true || nextTo < nextFrom) {
             return PollWriteResult.Invalid
         }
 
-        if (!pollRepository.patchOfPollCreator(id, name, to, studentListId, pollCreatorId)) {
-            return@let PollWriteResult.Invalid
+        if (!pollRepository.patchOfPollCreator(id, name?.trim(), to, studentListId, pollCreatorId)) {
+            return PollWriteResult.NotFound
         }
 
         if (questions != null) {
@@ -92,7 +92,7 @@ class PollService(private val pollRepository: PollRepository, private val questi
             for (question in questions) {
                 questionRepository.create(
                     id,
-                    question.name,
+                    question.name.trim(),
                     question.mandatory,
                     question::class,
                     if (question is Question.Close) question.choices.map { it.name.trim() } else listOf()

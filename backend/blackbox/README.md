@@ -40,8 +40,8 @@ cd backend
 backend/blackbox/run.sh
 ```
 
-The fixture state after seeding: users `jenda` (student), `kramny` (admin),
-`jindra` (teacher) — all with password `p2%123a` (see `seed.sql`; all people
+The fixture state after seeding: users `jenda` and `bozena` (students), `kramny`
+(admin), `jindra` (teacher) — all with password `p2%123a` (see `seed.sql`; all people
 are invented fixtures).
 
 Do not add `--very-verbose` to the default run — it dumps bearer tokens and

@@ -37,10 +37,16 @@ INSERT INTO users (first_name, last_name, password_hash, uuid) VALUES
      '$argon2i$v=19$m=65536,t=10,p=1$ZmRzZmRzZnNkZ2doZ2RzZmZmYmdi$lCmQaHQYrLyGpROzRJdMxw',
      'jindra');
 
+-- A second student. The explicit id leaves the sequence alone: other tests rely on new users getting ids from 4.
+INSERT INTO users (id, first_name, last_name, password_hash, uuid) VALUES
+    (1000, 'Božena', 'Testovací',
+     '$argon2i$v=19$m=65536,t=10,p=1$ZmRzZmRzZnNkZ2doZ2RzZmZmYmdi$lCmQaHQYrLyGpROzRJdMxw',
+     'bozena');
+
 INSERT INTO classes (id, name) VALUES (1, '3.B');
 INSERT INTO classes (id, name) VALUES (2, '9.A');
 
-INSERT INTO students (id, classes_id) VALUES (1, 1);
+INSERT INTO students (id, classes_id) VALUES (1, 1), (1000, 1);
 
 INSERT INTO poll_creators (id) VALUES (2), (3);
 
@@ -60,7 +66,8 @@ SELECT setval(pg_get_serial_sequence('student_lists', 'id'), 3);
 INSERT INTO student_lists_students (student_lists_id, students_id) VALUES
     (1, 1),
     (2, 1),
-    (3, 1);
+    (3, 1),
+    (3, 1000);
 
 -- Poll templates (ADR-0004). Ids follow insertion order thanks to RESTART IDENTITY:
 --   1 = global (created by admin 2), 2 = admin's personal, 3 = teacher 3's personal,

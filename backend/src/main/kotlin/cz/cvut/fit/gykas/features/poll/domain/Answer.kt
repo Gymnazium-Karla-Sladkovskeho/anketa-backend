@@ -1,6 +1,5 @@
 package cz.cvut.fit.gykas.features.poll.domain
 
-import cz.cvut.fit.gykas.features.poll.presentation.dto.AnswerValueDto
-
-data class Answer(val answers: List<AnswerValue>)
+/** One student's answers in the order of the poll's questions; null marks a skipped optional question. */
+data class Answer(val answers: List<AnswerValue?>)
 

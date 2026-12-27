@@ -12,8 +12,11 @@ import cz.cvut.fit.gykas.features.auth.domain.UserRepository
 import cz.cvut.fit.gykas.features.auth.infrastructure.UserRepositoryImpl
 import cz.cvut.fit.gykas.features.auth.presentation.authModule
 import cz.cvut.fit.gykas.features.auth.presentation.loginModule
+import cz.cvut.fit.gykas.features.poll.application.AnswerService
 import cz.cvut.fit.gykas.features.poll.application.PollService
+import cz.cvut.fit.gykas.features.poll.domain.AnswerRepository
 import cz.cvut.fit.gykas.features.poll.domain.PollRepository
+import cz.cvut.fit.gykas.features.poll.infrastructure.AnswerRepositoryImpl
 import cz.cvut.fit.gykas.features.poll.infrastructure.PollRepositoryImpl
 import cz.cvut.fit.gykas.features.poll.presentation.pollModule
 import cz.cvut.fit.gykas.features.pollcreator.domain.PollCreatorRepository
@@ -57,6 +60,7 @@ fun Application.module() {
         provide { TeacherService(resolve(), resolve(), resolve(), resolve()) }
         provide { TemplateService(resolve()) }
         provide { PollService(resolve(), resolve()) }
+        provide { AnswerService(resolve(), resolve()) }
         provide<TeacherRepository> { TeacherRepositoryImpl() }
         provide<TemplateRepository> { TemplateRepositoryImpl() }
         provide<PollCreatorRepository> { PollCreatorRepositoryImpl() }
@@ -66,6 +70,7 @@ fun Application.module() {
         provide<StudentListRepository> { StudentListRepositoryImpl() }
         provide<PollRepository> { PollRepositoryImpl() }
         provide<QuestionRepository> { QuestionRepositoryImpl() }
+        provide<AnswerRepository> { AnswerRepositoryImpl() }
         provide { AuthService(resolve(), resolve(), resolve()) }
     }
 
@@ -81,6 +86,7 @@ fun Application.module() {
     val teacherService: TeacherService by dependencies
     val templateService: TemplateService by dependencies
     val pollService: PollService by dependencies
+    val answerService: AnswerService by dependencies
 
     routing {
         // API endpoints live under /api; the frontend calls this prefix.
@@ -108,7 +114,7 @@ fun Application.module() {
                 authenticate("auth") { templateModule(templateService, authService) }
             }
             route("/poll") {
-                authenticate("auth") { pollModule(pollService, authService) }
+                authenticate("auth") { pollModule(pollService, answerService, authService) }
             }
         }
 

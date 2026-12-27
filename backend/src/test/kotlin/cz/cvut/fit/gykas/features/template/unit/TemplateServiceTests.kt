@@ -18,8 +18,8 @@ import kotlin.test.assertEquals
 class TemplateServiceTests {
     private val teacher = TemplateScope.Personal(3)
     private val questions = listOf(
-        Question.Open("Co se ti líbilo?"),
-        Question.Close("Tempo", listOf(Choice("pomalé"), Choice("rychlé")), mandatory = true),
+        Question.Open(name = "Co se ti líbilo?"),
+        Question.Close(name = "Tempo", choices = listOf(Choice("pomalé"), Choice("rychlé")), mandatory = true),
     )
     private val template = Template(10, 3, "Hodnocení výuky", false, questions)
 
@@ -34,8 +34,8 @@ class TemplateServiceTests {
         val result = service.create(
             teacher, 3, "  Hodnocení výuky ",
             listOf(
-                Question.Open(" Co se ti líbilo? "),
-                Question.Close("Tempo", listOf(Choice("pomalé "), Choice(" rychlé")), mandatory = true),
+                Question.Open(name = " Co se ti líbilo? "),
+                Question.Close(name = "Tempo", choices = listOf(Choice("pomalé "), Choice(" rychlé")), mandatory = true),
             )
         )
 
@@ -65,13 +65,13 @@ class TemplateServiceTests {
 
     @Test
     fun createRejectsInvalidInput() = runBlocking {
-        val tooManyQuestions = List(Template.MAX_QUESTIONS + 1) { Question.Open("Otázka $it") }
+        val tooManyQuestions = List(Template.MAX_QUESTIONS + 1) { Question.Open(name = "Otázka $it") }
 
         for ((name, qs) in listOf(
             "   " to questions,
             "a".repeat(Template.MAX_NAME_LENGTH + 1) to questions,
             "Název\u0000" to questions,
-            "Název" to listOf(Question.Close("Tempo", emptyList())),
+            "Název" to listOf(Question.Close(name = "Tempo", choices = emptyList())),
             "Název" to tooManyQuestions,
         )) {
             assertEquals(TemplateWriteResult.Invalid, service.create(teacher, 3, name, qs), name.take(20))
@@ -82,7 +82,7 @@ class TemplateServiceTests {
     @Test
     fun createAcceptsLimitsExactly() = runBlocking {
         val name = "a".repeat(Template.MAX_NAME_LENGTH)
-        val qs = List(Template.MAX_QUESTIONS) { Question.Open("Otázka $it") }
+        val qs = List(Template.MAX_QUESTIONS) { Question.Open(name = "Otázka $it") }
         coEvery { repository.existsByName(teacher, name, null) } returns false
         coEvery { repository.create(teacher, 3, name, qs) } returns template
 

@@ -10,8 +10,6 @@ import cz.cvut.fit.gykas.features.poll.domain.AnswerValue
 import cz.cvut.fit.gykas.features.question.infrastructure.QuestionEntity
 import cz.cvut.fit.gykas.features.question.infrastructure.Questions
 import cz.cvut.fit.gykas.features.student.infrastructure.StudentEntity
-import cz.cvut.fit.gykas.features.student.infrastructure.toDomain
-import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
@@ -25,11 +23,15 @@ class AnswerRepositoryImpl : AnswerRepository {
         studentId: Int,
         answer: String
     ): AnswerValue = dbQuery {
+        val questionEntity = QuestionEntity[questionId]
+
         AnswerEntity.new {
             student = StudentEntity[studentId]
-            question = QuestionEntity[questionId]
+            question = questionEntity
             this.answer = answer
-        }.toDomain()
+        }
+
+        toAnswerValue(answer, questionEntity)
     }
 
     override suspend fun findAllPaginatedOfPoll(
@@ -49,29 +51,22 @@ class AnswerRepositoryImpl : AnswerRepository {
                 this[Answers.student].value
             }
 
-        val answersByStudentId = Answers
-            .innerJoin(
-                otherTable = Questions,
-                onColumn = { Answers.question },
-                otherColumn = { Questions.id }
-            )
-            .select(Answers.columns)
+        val questions = QuestionEntity.find { Questions.poll eq pollId }.sortedBy { it.id.value }
+
+        // Read from rows, not entities: the entity id contains only the question, so the entity cache
+        // would return one student's answer for all students.
+        val answers = Answers
+            .selectAll()
             .where {
-                (Questions.poll eq pollId) and (Answers.student inList paginatedStudentIds.payload)
+                (Answers.question inList questions.map { it.id }) and
+                        (Answers.student inList paginatedStudentIds.payload)
             }
-            .orderBy(Questions.id to SortOrder.ASC)
-            .map { row ->
-                val studentId = row[Answers.student].value
-                val answerValue = AnswerEntity.wrapRow(row).toDomain()
-                studentId to answerValue
+            .associate { row ->
+                (row[Answers.student].value to row[Answers.question].value) to row[Answers.answer]
             }
-            .groupBy(
-                keySelector = { it.first },
-                valueTransform = { it.second }
-            )
 
         val domainAnswers = paginatedStudentIds.payload.map { studentId ->
-            Answer(answersByStudentId[studentId].orEmpty())
+            Answer(questions.map { answers[studentId to it.id.value]?.let { text -> toAnswerValue(text, it) } })
         }
 
         Page(

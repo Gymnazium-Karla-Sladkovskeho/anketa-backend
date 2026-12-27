@@ -40,7 +40,8 @@ fun PollEntity.toDomain() = Poll(
     name,
     startDate,
     endDate,
-    questions.map { it.toDomain() },
+    // Answers are matched to questions by position, so the order must be stable.
+    questions.sortedBy { it.id.value }.map { it.toDomain() },
     with(pollCreator) {
         teacher?.toDomain() ?: user.let {
             Teacher(id.value, it.firstName, it.lastName, it.uuid, active = true)
