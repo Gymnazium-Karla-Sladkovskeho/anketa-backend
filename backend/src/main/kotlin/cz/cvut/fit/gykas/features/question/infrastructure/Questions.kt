@@ -25,21 +25,18 @@ class QuestionEntity(id: EntityID<Int>) : IntEntity(id) {
     var title by Questions.title
     var isMandatory by Questions.isMandatory
     var type by Questions.type
-}
 
-// Read from rows, not entities: the entity id contains only the question, so the entity cache
-// would return the same option for every row of a question.
-private fun findChoices(questionId: Int): List<Choice> =
-    CloseQuestionOptions.selectAll()
-        .where { CloseQuestionOptions.question eq questionId }
-        .map { Choice(it[CloseQuestionOptions.text]) }
+    val options by CloseQuestionOptionEntity referrersOn CloseQuestionOptions.question
+}
 
 fun QuestionEntity.toDomain() = when (mapToDomainType(this.type)) {
     Question.Open::class -> Question.Open(id.value, title, isMandatory)
-    Question.Close::class -> Question.Close(id.value,
+    Question.Close::class -> Question.Close(
+        id.value,
         title,
-        findChoices(id.value),
-        isMandatory)
+        options.map { Choice(it.text.value) },
+        isMandatory
+    )
     Question.Numeric::class -> Question.Numeric(id.value, title, isMandatory)
     else -> throw IllegalArgumentException("Question type $type is not supported")
 }

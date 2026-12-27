@@ -1,0 +1,13 @@
+ALTER TABLE admins DROP CONSTRAINT fk_admins_id__id;
+ALTER TABLE admins ADD CONSTRAINT fk_admins_id__id FOREIGN KEY (id) REFERENCES poll_creators(id) ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE teachers DROP CONSTRAINT fk_teachers_id__id;
+ALTER TABLE teachers ADD CONSTRAINT fk_teachers_id__id FOREIGN KEY (id) REFERENCES poll_creators(id) ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE questions DROP CONSTRAINT fk_questions_polls_id__id;
+ALTER TABLE questions ADD CONSTRAINT fk_questions_polls_id__id FOREIGN KEY (polls_id) REFERENCES polls(id) ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE answers DROP CONSTRAINT fk_answers_id__id;
+ALTER TABLE answers ADD CONSTRAINT fk_answers_id__id FOREIGN KEY (id) REFERENCES questions(id) ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE answers DROP CONSTRAINT fk_answers_students;
+ALTER TABLE answers ADD CONSTRAINT fk_answers_students_id__id FOREIGN KEY (students_id) REFERENCES students(id) ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE classes ADD CONSTRAINT classes_name_unique UNIQUE ("name");
+ALTER TABLE close_question_options DROP CONSTRAINT fk_close_question_options_id__id;
+ALTER TABLE close_question_options ADD CONSTRAINT fk_close_question_options_id__id FOREIGN KEY (id) REFERENCES questions(id) ON DELETE CASCADE ON UPDATE RESTRICT;

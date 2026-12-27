@@ -17,6 +17,7 @@ import cz.cvut.fit.gykas.features.poll.presentation.dto.CreatePollRequest
 import cz.cvut.fit.gykas.features.poll.presentation.dto.PatchPollRequest
 import cz.cvut.fit.gykas.features.poll.presentation.dto.PollResponse
 import cz.cvut.fit.gykas.features.poll.presentation.dto.toAnswerResponse
+import cz.cvut.fit.gykas.features.poll.presentation.dto.toDetailedPollResponse
 import cz.cvut.fit.gykas.features.poll.presentation.dto.toDomain
 import cz.cvut.fit.gykas.features.poll.presentation.dto.toPollResponse
 import cz.cvut.fit.gykas.features.question.presentation.dto.toDomain
@@ -137,7 +138,7 @@ fun Route.pollModule(pollService: PollService, answerService: AnswerService, aut
             val pageSize = call.queryParameters["pageSize"]?.toIntOrNull() ?: 25
 
             if (pollService.findByIdOfPollCreator(id, userId) == null) {
-                call.respond(HttpStatusCode.NotFound)
+                return@get call.respond(HttpStatusCode.NotFound)
             }
 
             return@get call.respond(
@@ -248,19 +249,19 @@ fun Route.pollModule(pollService: PollService, answerService: AnswerService, aut
             ?: return@get call.respond(HttpStatusCode.BadRequest)
 
         if (usr.isAdmin) {
-            return@get call.respond(pollService.findById(id)?.toPollResponse() ?: HttpStatusCode.NotFound)
+            return@get call.respond(pollService.findById(id)?.toDetailedPollResponse() ?: HttpStatusCode.NotFound)
         }
 
         if (usr.isPollCreator) {
             return@get call.respond(
-                pollService.findByIdOfPollCreator(id, usr.id)?.toPollResponse()
+                pollService.findByIdOfPollCreator(id, usr.id)?.toDetailedPollResponse()
                     ?: HttpStatusCode.NotFound
             )
         }
 
         if (usr.isStudent) {
             return@get call.respond(
-                pollService.findByIdOfStudent(id, usr.id)?.toPollResponse()
+                pollService.findByIdOfStudent(id, usr.id)?.toDetailedPollResponse()
                     ?: HttpStatusCode.NotFound
             )
         }
