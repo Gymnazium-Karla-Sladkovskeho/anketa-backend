@@ -18,7 +18,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Asserts]
-jsonpath "$.id" == 4
+jsonpath "$.id" == 12
 jsonpath "$.name" == null
 
 POST {{baseUrl}}/student_list
@@ -31,10 +31,10 @@ Content-Type: application/json
 }
 HTTP 201
 [Asserts]
-jsonpath "$.id" == 5
+jsonpath "$.id" == 13
 jsonpath "$.name" == null
 
-GET {{baseUrl}}/student_list/4
+GET {{baseUrl}}/student_list/12
 Authorization: Bearer {{token}}
 HTTP 200
 [Asserts]
@@ -46,8 +46,8 @@ Authorization: Bearer {{token}}
 HTTP 200
 [Asserts]
 jsonpath "$[?(@.id == 2)].id" not exists
-jsonpath "$[?(@.id == 4)].id" not exists
-jsonpath "$[?(@.id == 5)].id" not exists
+jsonpath "$[?(@.id == 12)].id" not exists
+jsonpath "$[?(@.id == 13)].id" not exists
 
 POST {{baseUrl}}/student_list
 Authorization: Bearer {{token}}
@@ -69,7 +69,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Asserts]
-jsonpath "$.id" == 6
+jsonpath "$.id" == 14
 
 POST {{baseUrl}}/student_list
 Authorization: Bearer {{token}}
@@ -102,9 +102,9 @@ Content-Type: application/json
 }
 HTTP 201
 [Asserts]
-jsonpath "$.id" == 7
+jsonpath "$.id" == 15
 
-DELETE {{baseUrl}}/student_list/7
+DELETE {{baseUrl}}/student_list/15
 Authorization: Bearer {{token}}
 HTTP 204
 
@@ -123,10 +123,10 @@ GET {{baseUrl}}/student_list
 Authorization: Bearer {{token}}
 HTTP 200
 [Asserts]
-jsonpath "$[?(@.name == 'shared-list')].id" == 6
-jsonpath "$[?(@.id == 7)].id" not exists
+jsonpath "$[?(@.name == 'shared-list')].id" == 14
+jsonpath "$[?(@.id == 16)].id" not exists
 
-PUT {{baseUrl}}/student_list/6
+PUT {{baseUrl}}/student_list/14
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -136,21 +136,21 @@ Content-Type: application/json
 }
 HTTP 400
 
-GET {{baseUrl}}/student_list/6
+GET {{baseUrl}}/student_list/14
 Authorization: Bearer {{token}}
 HTTP 200
 [Asserts]
 jsonpath "$.name" == "shared-list"
 jsonpath "$.students[0].id" == 1
 
-DELETE {{baseUrl}}/student_list/4
+DELETE {{baseUrl}}/student_list/12
 Authorization: Bearer {{token}}
 HTTP 204
 
-DELETE {{baseUrl}}/student_list/5
+DELETE {{baseUrl}}/student_list/13
 Authorization: Bearer {{token}}
 HTTP 204
 
-DELETE {{baseUrl}}/student_list/6
+DELETE {{baseUrl}}/student_list/14
 Authorization: Bearer {{token}}
 HTTP 204

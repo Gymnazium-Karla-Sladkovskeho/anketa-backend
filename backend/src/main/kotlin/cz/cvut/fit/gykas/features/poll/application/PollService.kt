@@ -6,7 +6,9 @@ import cz.cvut.fit.gykas.features.poll.domain.Poll
 import cz.cvut.fit.gykas.features.poll.domain.PollRepository
 import cz.cvut.fit.gykas.features.question.domain.Question
 import cz.cvut.fit.gykas.features.question.domain.QuestionRepository
+import cz.cvut.fit.gykas.features.studentlist.domain.StudentList
 import cz.cvut.fit.gykas.features.studentlist.domain.StudentListRepository
+import cz.cvut.fit.gykas.features.studentlist.domain.StudentListWithStudents
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -24,6 +26,19 @@ class PollService(
     private val questionRepository: QuestionRepository,
     private val studentListRepository: StudentListRepository
 ) {
+    private suspend fun createStudentListDeepCopy(pollCreatorId: Int, studentListId: Int): StudentList? =
+        with(
+            studentListRepository.findByIdOfPollCreator(pollCreatorId, studentListId)
+                ?: return null
+        ) {
+
+            studentListRepository.createOfPollCreator(
+                pollCreatorId,
+                null,
+                students.map { it.id }
+            )
+        }
+
     suspend fun findAllPaginatedOfTeachers(teacherIds: List<Int>?, page: PageRequest): Page<Poll> =
         if (teacherIds == null) pollRepository.findAllPaginated(page)
         else pollRepository.findAllPaginatedOfTeachers(teacherIds, page)
@@ -59,12 +74,10 @@ class PollService(
             return PollWriteResult.Invalid
         }
 
-        if (studentListRepository.findByIdOfPollCreator(pollCreatorId, studentListId) == null) {
-            return PollWriteResult.Invalid
-        }
+        val deepCopy = createStudentListDeepCopy(pollCreatorId, studentListId) ?: return PollWriteResult.Invalid
 
         with(
-            pollRepository.create(name.trim(), from, to, studentListId, pollCreatorId)
+            pollRepository.create(name.trim(), from, to, deepCopy.id, pollCreatorId)
         ) {
             for (question in questions) {
                 questionRepository.create(
@@ -72,7 +85,8 @@ class PollService(
                     question.name.trim(),
                     question.mandatory,
                     question::class,
-                    if (question is Question.Close) question.choices.map { it.name.trim() } else listOf()
+                    if (question is Question.Close) question.choices.map { it.name.trim() }
+                    else listOf()
                 )
             }
 
@@ -110,7 +124,12 @@ class PollService(
             return PollWriteResult.Invalid
         }
 
-        if (!pollRepository.patchOfPollCreator(id, name?.trim(), to, studentListId, pollCreatorId)) {
+        val newStudentListId = studentListId?.let {
+            createStudentListDeepCopy(pollCreatorId, it)?.id
+                ?: return PollWriteResult.Invalid
+        }
+
+        if (!pollRepository.patchOfPollCreator(id, name?.trim(), to, newStudentListId, pollCreatorId)) {
             return PollWriteResult.NotFound
         }
 
@@ -125,7 +144,8 @@ class PollService(
                     question.name.trim(),
                     question.mandatory,
                     question::class,
-                    if (question is Question.Close) question.choices.map { it.name.trim() } else listOf()
+                    if (question is Question.Close) question.choices.map { it.name.trim() }
+                    else listOf()
                 )
             }
         }

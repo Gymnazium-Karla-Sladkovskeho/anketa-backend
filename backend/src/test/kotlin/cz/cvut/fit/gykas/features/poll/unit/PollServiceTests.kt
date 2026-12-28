@@ -9,10 +9,13 @@ import cz.cvut.fit.gykas.features.poll.domain.PollRepository
 import cz.cvut.fit.gykas.features.question.domain.Choice
 import cz.cvut.fit.gykas.features.question.domain.Question
 import cz.cvut.fit.gykas.features.question.domain.QuestionRepository
+import cz.cvut.fit.gykas.features.studentlist.domain.StudentList
 import cz.cvut.fit.gykas.features.studentlist.domain.StudentListRepository
+import cz.cvut.fit.gykas.features.studentlist.domain.StudentListWithStudents
 import cz.cvut.fit.gykas.features.teacher.domain.Teacher
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -92,16 +95,20 @@ class PollServiceTests {
 
         assertContentEquals(
             arrayOf(poll, otherPoll),
-            service.findAllOfPollCreator(null, null, null, 3))
+            service.findAllOfPollCreator(null, null, null, 3)
+        )
         assertContentEquals(
             arrayOf(poll),
-            service.findAllOfPollCreator(true, null, null, 3))
+            service.findAllOfPollCreator(true, null, null, 3)
+        )
         assertContentEquals(
             arrayOf(otherPoll),
-            service.findAllOfPollCreator(false, from, to, 3))
+            service.findAllOfPollCreator(false, from, to, 3)
+        )
         assertContentEquals(
             arrayOf(),
-            service.findAllOfPollCreator(null, null, null, 4))
+            service.findAllOfPollCreator(null, null, null, 4)
+        )
     }
 
     @Test
@@ -115,9 +122,9 @@ class PollServiceTests {
 
     @Test
     fun createTrimsNameAndQuestions() = runBlocking {
-        coEvery { studentListRepository.findByIdOfPollCreator(3, 7) } returns mockk()
+        stubStudentListDeepCopy(pollCreatorId = 3, sourceId = 7, copyId = 70)
         coEvery {
-            pollRepository.create("Hodnocení výuky", from, to, 7, 3)
+            pollRepository.create("Hodnocení výuky", from, to, 70, 3)
         } returns poll.copy(questions = listOf())
         coEvery { pollRepository.findById(10) } returns poll
         stubQuestionCreation()
@@ -126,6 +133,9 @@ class PollServiceTests {
             PollWriteResult.Created(poll),
             service.create("  Hodnocení výuky ", from, to, 7, 3, untrimmedQuestions)
         )
+        coVerify(exactly = 1) {
+            studentListRepository.createOfPollCreator(3, null, listOf(101, 102))
+        }
         verifyQuestionsCreated()
     }
 
@@ -133,7 +143,8 @@ class PollServiceTests {
     fun createRejectsEndBeforeStart() = runBlocking {
         assertEquals(
             PollWriteResult.Invalid,
-            service.create("Hodnocení výuky",
+            service.create(
+                "Hodnocení výuky",
                 from,
                 dayBefore,
                 7,
@@ -141,6 +152,9 @@ class PollServiceTests {
                 untrimmedQuestions
             )
         )
+        coVerify(exactly = 0) {
+            studentListRepository.createOfPollCreator(any(), any(), any())
+        }
         coVerify(exactly = 0) {
             pollRepository.create(any(), any(), any(), any(), any())
         }
@@ -150,9 +164,9 @@ class PollServiceTests {
     @Test
     fun createAcceptsSingleDayPoll() = runBlocking {
         val singleDay = poll.copy(to = from, questions = listOf())
-        coEvery { studentListRepository.findByIdOfPollCreator(3, 7) } returns mockk()
+        stubStudentListDeepCopy(pollCreatorId = 3, sourceId = 7, copyId = 70)
         coEvery {
-            pollRepository.create("Hodnocení výuky", from, from, 7, 3)
+            pollRepository.create("Hodnocení výuky", from, from, 70, 3)
         } returns singleDay
         coEvery { pollRepository.findById(10) } returns singleDay
 
@@ -160,6 +174,9 @@ class PollServiceTests {
             PollWriteResult.Created(singleDay),
             service.create("Hodnocení výuky", from, from, 7, 3, listOf())
         )
+        coVerify(exactly = 1) {
+            studentListRepository.createOfPollCreator(3, null, listOf(101, 102))
+        }
     }
 
     @Test
@@ -169,6 +186,9 @@ class PollServiceTests {
                 PollWriteResult.Invalid,
                 service.create(name, from, to, 7, 3, untrimmedQuestions)
             )
+        }
+        coVerify(exactly = 0) {
+            studentListRepository.createOfPollCreator(any(), any(), any())
         }
         coVerify(exactly = 0) {
             pollRepository.create(any(), any(), any(), any(), any())
@@ -192,6 +212,9 @@ class PollServiceTests {
             )
         )
         coVerify(exactly = 0) {
+            studentListRepository.createOfPollCreator(any(), any(), any())
+        }
+        coVerify(exactly = 0) {
             pollRepository.create(any(), any(), any(), any(), any())
         }
         verifyQuestionsUntouched()
@@ -203,7 +226,8 @@ class PollServiceTests {
 
         assertEquals(
             PollWriteResult.Invalid,
-            service.create("Hodnocení výuky",
+            service.create(
+                "Hodnocení výuky",
                 from,
                 to,
                 7,
@@ -211,6 +235,9 @@ class PollServiceTests {
                 untrimmedQuestions
             )
         )
+        coVerify(exactly = 0) {
+            studentListRepository.createOfPollCreator(any(), any(), any())
+        }
         coVerify(exactly = 0) {
             pollRepository.create(any(), any(), any(), any(), any())
         }
@@ -229,9 +256,10 @@ class PollServiceTests {
     @Test
     fun patchTrimsNameAndReplacesQuestions() = runBlocking {
         val newTo = LocalDate(2099, 1, 30)
+        stubStudentListDeepCopy(pollCreatorId = 3, sourceId = 8, copyId = 80)
         coEvery { pollRepository.findByIdOfPollCreator(10, 3) } returns poll
         coEvery {
-            pollRepository.patchOfPollCreator(10, "Nový název", newTo, 8, 3)
+            pollRepository.patchOfPollCreator(10, "Nový název", newTo, 80, 3)
         } returns true
         coEvery { questionRepository.delete(open.id) } returns true
         coEvery { questionRepository.delete(close.id) } returns true
@@ -239,7 +267,8 @@ class PollServiceTests {
 
         assertEquals(
             PollWriteResult.Patched,
-            service.patchOfPollCreator(10,
+            service.patchOfPollCreator(
+                10,
                 "  Nový název ",
                 newTo,
                 8,
@@ -248,7 +277,10 @@ class PollServiceTests {
             )
         )
         coVerify(exactly = 1) {
-            pollRepository.patchOfPollCreator(10, "Nový název", newTo, 8, 3)
+            studentListRepository.createOfPollCreator(3, null, listOf(101, 102))
+        }
+        coVerify(exactly = 1) {
+            pollRepository.patchOfPollCreator(10, "Nový název", newTo, 80, 3)
         }
         coVerify(exactly = 1) { questionRepository.delete(open.id) }
         coVerify(exactly = 1) { questionRepository.delete(close.id) }
@@ -257,12 +289,14 @@ class PollServiceTests {
 
     @Test
     fun patchWithoutQuestionsKeepsThem() = runBlocking {
+        stubStudentListDeepCopy(pollCreatorId = 3, sourceId = 8, copyId = 80)
         coEvery { pollRepository.findByIdOfPollCreator(10, 3) } returns poll
         coEvery {
-            pollRepository.patchOfPollCreator(10, null, null, 8, 3)
+            pollRepository.patchOfPollCreator(10, null, null, 80, 3)
         } returns true
 
-        assertEquals(PollWriteResult.Patched,
+        assertEquals(
+            PollWriteResult.Patched,
             service.patchOfPollCreator(
                 10,
                 null,
@@ -272,6 +306,34 @@ class PollServiceTests {
                 3
             )
         )
+        coVerify(exactly = 1) {
+            studentListRepository.createOfPollCreator(3, null, listOf(101, 102))
+        }
+        verifyQuestionsUntouched()
+    }
+
+    @Test
+    fun patchRejectsMissingOrForeignStudentList() = runBlocking {
+        coEvery { pollRepository.findByIdOfPollCreator(10, 3) } returns poll
+        coEvery { studentListRepository.findByIdOfPollCreator(3, 8) } returns null
+
+        assertEquals(
+            PollWriteResult.Invalid,
+            service.patchOfPollCreator(
+                10,
+                null,
+                null,
+                8,
+                untrimmedQuestions,
+                3
+            )
+        )
+        coVerify(exactly = 0) {
+            studentListRepository.createOfPollCreator(any(), any(), any())
+        }
+        coVerify(exactly = 0) {
+            pollRepository.patchOfPollCreator(any(), any(), any(), any(), any())
+        }
         verifyQuestionsUntouched()
     }
 
@@ -285,7 +347,8 @@ class PollServiceTests {
 
         assertEquals(
             PollWriteResult.Invalid,
-            service.patchOfPollCreator(10,
+            service.patchOfPollCreator(
+                10,
                 "Nový název",
                 null,
                 null,
@@ -326,7 +389,8 @@ class PollServiceTests {
 
         assertEquals(
             PollWriteResult.NotFound,
-            service.patchOfPollCreator(99,
+            service.patchOfPollCreator(
+                99,
                 "Nový název",
                 null,
                 null,
@@ -348,7 +412,8 @@ class PollServiceTests {
         for (end in listOf(to, dayBefore)) {
             assertEquals(
                 PollWriteResult.NotFound,
-                service.patchOfPollCreator(10,
+                service.patchOfPollCreator(
+                    10,
                     "Nový název",
                     end,
                     null,
@@ -393,7 +458,8 @@ class PollServiceTests {
 
         assertEquals(
             PollWriteResult.Patched,
-            service.patchOfPollCreator(10,
+            service.patchOfPollCreator(
+                10,
                 null,
                 from,
                 null,
@@ -426,9 +492,32 @@ class PollServiceTests {
         verifyQuestionsUntouched()
     }
 
+    private fun stubStudentListDeepCopy(
+        pollCreatorId: Int,
+        sourceId: Int,
+        copyId: Int,
+        studentIds: List<Int> = listOf(101, 102)
+    ) {
+        val sourceList = mockk<StudentListWithStudents> {
+            every { students } returns studentIds.map { studentId ->
+                mockk { every { id } returns studentId }
+            }
+        }
+        val copiedList = mockk<StudentList> {
+            every { id } returns copyId
+        }
+        coEvery {
+            studentListRepository.findByIdOfPollCreator(pollCreatorId, sourceId)
+        } returns sourceList
+        coEvery {
+            studentListRepository.createOfPollCreator(pollCreatorId, null, studentIds)
+        } returns copiedList
+    }
+
     private fun stubQuestionCreation() {
         coEvery {
-            questionRepository.create(10,
+            questionRepository.create(
+                10,
                 "Co se ti líbilo?",
                 false,
                 Question.Open::class,
@@ -436,7 +525,8 @@ class PollServiceTests {
             )
         } returns open
         coEvery {
-            questionRepository.create(10,
+            questionRepository.create(
+                10,
                 "Tempo",
                 true,
                 Question.Close::class,
@@ -447,7 +537,8 @@ class PollServiceTests {
 
     private fun verifyQuestionsCreated() {
         coVerify(exactly = 1) {
-            questionRepository.create(10,
+            questionRepository.create(
+                10,
                 "Co se ti líbilo?",
                 false,
                 Question.Open::class,
@@ -455,7 +546,8 @@ class PollServiceTests {
             )
         }
         coVerify(exactly = 1) {
-            questionRepository.create(10,
+            questionRepository.create(
+                10,
                 "Tempo",
                 true,
                 Question.Close::class,
