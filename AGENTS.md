@@ -24,12 +24,11 @@ anonymous answer stays untraceable in code, database, logs and exports.
 
 ## Agent skills and instructions
 
-- `AGENTS.md` is the single source of project instructions for every agent. Do not duplicate it in per-package agent files; `CLAUDE.md` only imports it for older Claude Code sessions that cannot load `AGENTS.md` directly.
-- Shared agent skills live in `.agents/skills/` at the repository root, so OpenCode, Codex, Cursor, GitHub Copilot and other Agent Skills clients find them whether started at the root or in a subdirectory. They follow the open Agent Skills format (`SKILL.md` with `name` and `description`, plus optional `references/`).
-- `.claude/skills/` contains copies of the same skills for Claude Code, which currently reads only `.claude/skills/`. Copies are used instead of symlinks so Windows checkouts work without enabling `git core.symlinks`.
-- Currently installed official Svelte skills (from `sveltejs/ai-tools`, pinned in `skills-lock.json`): `svelte-core-bestpractices` and `svelte-code-writer`. Keep `.agents/skills/` and `.claude/skills/` in sync when updating skills.
-- The Svelte MCP server is optional: `svelte-code-writer` invokes `npx -y @sveltejs/mcp` directly and works in any agent with shell access. Per-user MCP setup (for example the `@sveltejs/opencode` plugin or Claude's project `.mcp.json`) stays outside this repository unless the team agrees to share a project configuration.
-- Add package-specific instructions to the existing root `AGENTS.md` and `README.md` files; only add a nested `AGENTS.md` if a package genuinely needs rules that differ from the root. Skills that are useful across the project belong in the root `.agents/skills/`.
+- `AGENTS.md` is the single source of project instructions; `CLAUDE.md` only imports it.
+- Shared skills live in `.agents/skills/` (Agent Skills format: `SKILL.md` plus optional `references/`). Agents that do not load them automatically, such as Claude Code, read `.agents/skills/<name>/SKILL.md` themselves before the matching work. There are no per-agent copies.
+- Installed: `svelte-core-bestpractices` and `svelte-code-writer` from `sveltejs/ai-tools`, pinned in `skills-lock.json`. Read both before creating or editing a `.svelte`, `.svelte.ts` or `.svelte.js` file.
+- `svelte-code-writer`: run its `npx @sveltejs/mcp …` commands from `frontend/`, where the package is a pinned dev dependency. Ignore the `svelte-file-editor` subagent its description mentions; it is not installed, so run the commands directly.
+- Never edit files under `.agents/skills/` by hand. Check for and apply upstream updates with `npx skills@1.12.2 check` and `npx skills@1.12.2 update` from the repository root; they rewrite `.agents/skills/` and `skills-lock.json` together.
 
 ## Approval gate
 
