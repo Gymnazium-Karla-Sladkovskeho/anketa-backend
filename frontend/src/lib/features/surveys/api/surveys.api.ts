@@ -21,6 +21,6 @@ export async function getOwnedSurvey(id: number): Promise<Poll> {
   if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(400, 'Invalid poll ID');
   const own = await surveysApi.own();
   if (!own.some((poll) => poll.id === id))
-    throw new ApiError(403, 'This survey does not belong to the current author');
+    throw new ApiError(404, 'The current author has no such survey');
   return surveysApi.get(id);
 }

@@ -8,13 +8,14 @@ import cz.cvut.fit.gykas.features.student.infrastructure.toDomain
 import cz.cvut.fit.gykas.features.studentlist.domain.ExplicitStudentList
 import cz.cvut.fit.gykas.features.studentlist.domain.StudentList
 import cz.cvut.fit.gykas.features.studentlist.domain.StudentListWithStudents
+import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
 import org.jetbrains.exposed.v1.dao.IntEntity
 import org.jetbrains.exposed.v1.dao.IntEntityClass
 
 object StudentLists : IntIdTable("student_lists", "id") {
-    val pollCreator = reference("poll_creators_id", PollCreators)
+    val pollCreator = reference("poll_creators_id", PollCreators, onDelete = ReferenceOption.CASCADE)
     val name = text("name").nullable()
 }
 

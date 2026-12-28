@@ -1,12 +1,13 @@
 package cz.cvut.fit.gykas.entities
 
+import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
 import org.jetbrains.exposed.v1.dao.IntEntity
 import org.jetbrains.exposed.v1.dao.IntEntityClass
 
 object Questions : IntIdTable("questions", "id") {
-    val poll = reference("polls_id", Polls)
+    val poll = reference("polls_id", Polls, onDelete = ReferenceOption.CASCADE)
     val title = text("title")
     val isMandatory = bool("is_mandatory")
     val type = integer("type")

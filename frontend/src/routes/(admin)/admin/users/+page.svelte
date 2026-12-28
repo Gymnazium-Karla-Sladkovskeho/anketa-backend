@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { AdminUsersPage } from '$lib/features/admin';
+  import { UsersPage } from '$lib/features/admin';
 
   let { data } = $props();
 </script>
 
-<AdminUsersPage
+<UsersPage
   classes={data.classes}
   students={data.students}
   teachers={data.teachers}

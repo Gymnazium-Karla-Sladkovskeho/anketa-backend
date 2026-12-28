@@ -1,7 +1,0 @@
-import { loadStudentGroups } from '../../../student-groups-data';
-import type { PageLoad } from './$types';
-
-export const load: PageLoad = async ({ parent }) => {
-  await parent();
-  return loadStudentGroups();
-};

@@ -8,22 +8,21 @@ export type CurrentUserResponse = { name: string; lastname: string; role: string
 export type GeneratedCredentials = { username: string; password: string };
 export type TeacherInput = { name: string; lastname: string };
 export type TeacherCreateInput = TeacherInput & { username: string };
-export type Teacher = TeacherInput & { id: number; active: boolean; username?: string };
+export type Teacher = TeacherInput & { id: number; active: boolean; username: string };
 // Kotlin requires a class for both writes and a username only when creating a student.
 export type StudentInput = TeacherInput & { class: string };
 export type StudentCreateInput = StudentInput & { username: string };
-// Student-list member DTOs may contain only identity fields.
-export type Student = TeacherInput & { id: number; class?: string; username?: string };
+export type Student = TeacherInput & { id: number; class: string; username: string };
 export type SchoolClass = { name: string };
-// Write payloads carry plain student IDs.
-export type StudentListInput = { name?: string; students: number[] };
-export type StudentList = { id: number; name?: string; students: Student[] };
-export type StudentListSummary = { id: number; name?: string };
+// One type for POST and PUT: Kotlin also accepts a missing name, but the editor always requires one.
+export type StudentListInput = { name: string; students: number[] };
+export type StudentList = { id: number; name: string | null; students: Student[] };
+export type StudentListSummary = { id: number; name: string };
 // Follow the discriminator mapping; the CLOSE/NUMERIC enums are typos in the supplied spec.
 export type Question =
-  | { type: 'OPEN'; name: string }
-  | { type: 'CLOSE'; name: string; choices: { name: string }[] }
-  | { type: 'NUMERIC'; name: string };
+  | { type: 'OPEN'; name: string; mandatory: boolean }
+  | { type: 'CLOSE'; name: string; mandatory: boolean; choices: { name: string }[] }
+  | { type: 'NUMERIC'; name: string; mandatory: boolean };
 export type TemplateInput = { name: string; questions: Question[] };
 export type Template = TemplateInput & { id: number };
 export type TemplateSummary = Pick<Template, 'id' | 'name'>;

@@ -12,6 +12,5 @@ export function requireAuthenticated() {
 /** Call from the +layout.ts load function of a route group. */
 export function requireRole(...roles: Role[]) {
   const user = requireAuthenticated();
-  if (user.role === 'student' && user.mustChangePassword) redirect(307, '/change-password');
   if (!roles.includes(user.role)) redirect(307, homeFor(user.role));
 }

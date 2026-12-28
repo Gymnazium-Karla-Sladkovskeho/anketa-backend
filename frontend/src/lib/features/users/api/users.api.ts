@@ -23,6 +23,13 @@ export const usersApi = {
   },
   classes: () => api<SchoolClass[]>('/class'),
   students: (classes: string[]) => api<Student[]>(`/student${query({ classes })}`),
+  /** All classes and their students. */
+  directory: async (): Promise<{ classes: string[]; students: Student[] }> => {
+    const classes = [...new Set((await usersApi.classes()).map((item) => item.name))].sort((a, b) =>
+      a.localeCompare(b, 'cs', { numeric: true })
+    );
+    return { classes, students: classes.length ? await usersApi.students(classes) : [] };
+  },
   student: (id: number) => api<Student>(`/student/${id}`),
   createStudent: (value: StudentCreateInput) =>
     api<GeneratedCredentials>('/student', { method: 'POST', body: JSON.stringify(value) }),

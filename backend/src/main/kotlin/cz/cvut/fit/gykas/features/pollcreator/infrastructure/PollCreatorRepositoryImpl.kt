@@ -11,8 +11,4 @@ class PollCreatorRepositoryImpl : PollCreatorRepository {
             this.user = UserEntity[id]
         }.toDomain()
     }
-
-    override suspend fun delete(id: Int): Boolean = dbQuery {
-        PollCreatorEntity.findById(id)?.also { it.delete() } != null
-    }
 }

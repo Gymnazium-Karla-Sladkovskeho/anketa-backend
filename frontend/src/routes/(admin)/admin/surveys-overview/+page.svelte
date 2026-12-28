@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { AdminOverviewPage } from '$lib/features/admin';
+  import { OverviewPage } from '$lib/features/admin';
 
   let { data } = $props();
 </script>
 
-<AdminOverviewPage
+<OverviewPage
   result={data.result}
   failure={data.failure}
   pageNumber={data.page}

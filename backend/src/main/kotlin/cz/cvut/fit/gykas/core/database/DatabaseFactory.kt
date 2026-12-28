@@ -3,7 +3,6 @@ package cz.cvut.fit.gykas.core.database
 import cz.cvut.fit.gykas.entities.Answers
 import cz.cvut.fit.gykas.features.student.infrastructure.Classes
 import cz.cvut.fit.gykas.entities.CloseQuestionOptions
-import cz.cvut.fit.gykas.entities.PollTemplates
 import cz.cvut.fit.gykas.entities.Polls
 import cz.cvut.fit.gykas.entities.Questions
 import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentLists
@@ -13,6 +12,7 @@ import cz.cvut.fit.gykas.features.pollcreator.infrastructure.PollCreators
 import cz.cvut.fit.gykas.features.auth.infrastructure.Users
 import cz.cvut.fit.gykas.features.student.infrastructure.Students
 import cz.cvut.fit.gykas.features.teacher.infrastructure.Teachers
+import cz.cvut.fit.gykas.features.template.infrastructure.PollTemplates
 import io.ktor.server.config.ApplicationConfig
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction

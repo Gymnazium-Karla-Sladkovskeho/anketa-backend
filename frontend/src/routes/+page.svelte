@@ -1,29 +1,24 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
-  import { Brand, Button } from '$lib/core/ui';
-  import { session, homeFor } from '$lib/features/auth';
-  import { i18n, t } from '$lib/core/i18n/index.svelte';
+  import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
+  import { Brand, LocaleButton, ThemeButton } from '$lib/core/ui';
+  import { Button } from '$lib/core/ui/button';
+  import { homeFor, session } from '$lib/features/auth';
+  import { m } from '$lib/paraglide/messages';
 </script>
 
 <svelte:head><title>Anketa GYKAS</title></svelte:head>
 
-<main class="flex min-h-svh flex-col items-center justify-center bg-paper px-6 py-24 text-center">
-  <button
-    class="absolute top-6 right-6 p-2 text-xs font-semibold"
-    aria-label={t('nav.language')}
-    onclick={() => (i18n.locale = i18n.locale === 'cs' ? 'en' : 'cs')}
-  >
-    {i18n.locale === 'cs' ? 'EN' : 'CS'} ↗
-  </button>
+<div class="absolute top-4 right-4 flex">
+  <LocaleButton />
+  <ThemeButton />
+</div>
+<main class="flex min-h-svh flex-col items-center justify-center px-6 py-24 text-center">
   <Brand />
-  <h1 class="mt-10 font-serif text-2xl">{t('brand.tagline')}</h1>
-  <p class="mt-3 mb-9 text-sm text-ink-soft">{t('landing.description')}</p>
-  <Button
-    variant="ink"
-    class="min-w-48"
-    onclick={() => goto(session.user ? homeFor(session.user.role) : '/login')}
-  >
-    {t('landing.start')} <span aria-hidden="true">→</span>
+  <h1 class="mt-10 text-2xl font-semibold tracking-tight sm:text-3xl">{m.brand_tagline()}</h1>
+  <p class="mt-2 mb-8 text-muted-foreground">{m.landing_description()}</p>
+  <Button size="lg" class="min-w-48" href={session.user ? homeFor(session.user.role) : '/login'}>
+    {m.landing_start()}
+    <ArrowRightIcon />
   </Button>
-  <p class="mt-20 text-xs text-ink-soft">{t('brand.school')}</p>
+  <p class="mt-20 text-sm text-muted-foreground">{m.brand_school()}</p>
 </main>

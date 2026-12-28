@@ -4,7 +4,9 @@ import cz.cvut.fit.gykas.core.database.dbQuery
 import cz.cvut.fit.gykas.core.pagination.Page
 import cz.cvut.fit.gykas.core.pagination.PageRequest
 import cz.cvut.fit.gykas.core.pagination.infrastructure.paginate
+import cz.cvut.fit.gykas.features.auth.infrastructure.Users
 import cz.cvut.fit.gykas.features.pollcreator.infrastructure.PollCreatorEntity
+import cz.cvut.fit.gykas.features.pollcreator.infrastructure.PollCreators
 import cz.cvut.fit.gykas.features.student.infrastructure.StudentEntity
 import cz.cvut.fit.gykas.features.teacher.domain.Teacher
 import cz.cvut.fit.gykas.features.teacher.domain.TeacherRepository
@@ -31,9 +33,10 @@ class TeacherRepositoryImpl : TeacherRepository {
     }
 
     override suspend fun delete(id: Int): Boolean = dbQuery {
-        Teachers.deleteWhere {
-            Teachers.id eq id
-        } > 0
+        if (Teachers.deleteWhere { Teachers.id eq id } == 0) return@dbQuery false
+        PollCreators.deleteWhere { PollCreators.id eq id }
+        Users.deleteWhere { Users.id eq id }
+        true
     }
 
     override suspend fun update(
