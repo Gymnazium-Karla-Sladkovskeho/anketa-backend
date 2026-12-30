@@ -217,3 +217,14 @@ npm run build
 ```
 
 Verify API changes against a running Kotlin backend. See [API notes](docs/api/README.md) for backend coverage and limitations.
+
+## Agent skills
+
+The rules for AI agents are in the root [`AGENTS.md`](../AGENTS.md); this section explains the setup behind them.
+
+- **Where skills live.** Shared skills are in `.agents/skills/` at the repository root, in the open Agent Skills format. OpenCode, Codex, Cursor, GitHub Copilot and other clients that support the format find them whether they start in the root or in `frontend/`.
+- **No copy for Claude Code.** Claude Code loads skills only from `.claude/skills/`. Keeping a second copy there would mean two identical trees that drift apart, so `AGENTS.md` tells Claude to read `.agents/skills/<name>/SKILL.md` itself instead. `CLAUDE.md` only imports `AGENTS.md`.
+- **Installed skills.** `svelte-core-bestpractices` and `svelte-code-writer` are the official skills from [`sveltejs/ai-tools`](https://github.com/sveltejs/ai-tools), installed with the [`skills`](https://github.com/vercel-labs/skills) CLI. `skills-lock.json` records the source commit and a hash of the installed files, so do not edit the skills by hand; run `npx skills@1.12.2 check` and `npx skills@1.12.2 update` from the root instead.
+- **Svelte MCP.** `svelte-code-writer` calls the `@sveltejs/mcp` command-line tool, which is a pinned dev dependency here, so it works in any agent with shell access after `npm ci`. Setting up the Svelte MCP server itself (for example the `@sveltejs/opencode` plugin or a Claude `.mcp.json`) is a personal choice and stays outside the repository unless the team agrees on a shared configuration.
+- **The `svelte-file-editor` subagent** that `svelte-code-writer` mentions is not included. It exists in a different format for each agent, so it would bring back per-agent copies outside `skills-lock.json`, and its fallback runs the unpinned `@sveltejs/mcp@latest`. Its workflow (look up docs, edit, run the autofixer) is the same as the skill's. Add it to your personal agent configuration if you want it.
+- **Adding instructions.** Put package-specific rules into the root `AGENTS.md` and this README. Add a nested `AGENTS.md` only if a package really needs rules that differ from the root. Skills useful across the project go to the root `.agents/skills/`.

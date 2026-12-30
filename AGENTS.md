@@ -22,6 +22,14 @@ anonymous answer stays untraceable in code, database, logs and exports.
 | `documentation/dev/GITLAB.md` | Issue-first GitLab flow, branch names, commit format | before creating a branch or proposing a commit |
 | `documentation/dev/swagger.json`, `db.png`, `backend/scheme.sql` | Early **drafts**; they disagree with each other and with the code | as discussion input, never as the contract |
 
+## Agent skills and instructions
+
+- `AGENTS.md` is the single source of project instructions; `CLAUDE.md` only imports it.
+- Shared skills live in `.agents/skills/` (Agent Skills format: `SKILL.md` plus optional `references/`). Agents that do not load them automatically, such as Claude Code, read `.agents/skills/<name>/SKILL.md` themselves before the matching work. There are no per-agent copies.
+- Installed: `svelte-core-bestpractices` and `svelte-code-writer` from `sveltejs/ai-tools`, pinned in `skills-lock.json`. Read both before creating or editing a `.svelte`, `.svelte.ts` or `.svelte.js` file.
+- `svelte-code-writer`: run its `npx @sveltejs/mcp …` commands from `frontend/`, where the package is a pinned dev dependency. Ignore the `svelte-file-editor` subagent its description mentions; it is not installed, so run the commands directly.
+- Never edit files under `.agents/skills/` by hand. Check for and apply upstream updates with `npx skills@1.12.2 check` and `npx skills@1.12.2 update` from the repository root; they rewrite `.agents/skills/` and `skills-lock.json` together.
+
 ## Approval gate
 
 Actions that are irreversible or affect teammates need the user's explicit approval **in the current
