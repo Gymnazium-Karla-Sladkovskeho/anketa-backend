@@ -6,4 +6,8 @@ sealed interface AnswerValue {
 
     @JvmInline
     value class StringVal(val value: String) : AnswerValue
+
+    companion object {
+        const val MAX_OPEN_ANSWER_LENGTH = 2000
+    }
 }

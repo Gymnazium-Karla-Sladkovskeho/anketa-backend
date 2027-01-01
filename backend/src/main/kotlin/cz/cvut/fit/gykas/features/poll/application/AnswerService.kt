@@ -42,7 +42,9 @@ class AnswerService(
                 else -> answer.value in 1..4
             }
 
-            is Question.Open -> answer is AnswerValue.StringVal && answer.value.isNotBlank()
+            is Question.Open -> answer is AnswerValue.StringVal
+                    && answer.value.isNotBlank()
+                    && answer.value.length < AnswerValue.MAX_OPEN_ANSWER_LENGTH
         }
     }
 

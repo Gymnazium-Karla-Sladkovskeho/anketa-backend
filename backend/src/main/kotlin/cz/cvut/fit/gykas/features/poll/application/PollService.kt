@@ -6,6 +6,7 @@ import cz.cvut.fit.gykas.features.poll.domain.Poll
 import cz.cvut.fit.gykas.features.poll.domain.PollRepository
 import cz.cvut.fit.gykas.features.question.domain.Question
 import cz.cvut.fit.gykas.features.question.domain.QuestionRepository
+import cz.cvut.fit.gykas.features.question.domain.normalized
 import cz.cvut.fit.gykas.features.studentlist.domain.StudentList
 import cz.cvut.fit.gykas.features.studentlist.domain.StudentListRepository
 import cz.cvut.fit.gykas.features.studentlist.domain.StudentListWithStudents
@@ -80,12 +81,14 @@ class PollService(
             pollRepository.create(name.trim(), from, to, deepCopy.id, pollCreatorId)
         ) {
             for (question in questions) {
+                val normalizedQuestion = question.normalized() ?: return PollWriteResult.Invalid
+
                 questionRepository.create(
                     id,
-                    question.name.trim(),
-                    question.mandatory,
-                    question::class,
-                    if (question is Question.Close) question.choices.map { it.name.trim() }
+                    normalizedQuestion.name.trim(),
+                    normalizedQuestion.mandatory,
+                    normalizedQuestion::class,
+                    if (normalizedQuestion is Question.Close) normalizedQuestion.choices.map { it.name.trim() }
                     else listOf()
                 )
             }
@@ -141,16 +144,19 @@ class PollService(
                 ?: return PollWriteResult.Invalid
         }
 
+        val normQuestions =
+            questions?.let { it.normalized() ?: return PollWriteResult.Invalid }
+
         if (!pollRepository.patchOfPollCreator(id, name?.trim(), to, newStudentListId, pollCreatorId)) {
             return PollWriteResult.NotFound
         }
 
-        if (questions != null) {
+        if (normQuestions != null) {
             for (question in it.questions) {
                 require(questionRepository.delete(question.id))
             }
 
-            for (question in questions) {
+            for (question in normQuestions) {
                 questionRepository.create(
                     id,
                     question.name.trim(),
