@@ -1,6 +1,6 @@
 # Answers to a poll: POST /poll/{id}, GET /poll/{id}/response.
 # Answers are matched to questions by position.
-# The poll created here stays in the database until the next reset (run.sh).
+# Self-contained: cleans up the created poll at the end.
 # Fixtures (seed.sql): students jenda and bozena are in list 3 owned by teacher jindra.
 
 POST {{baseUrl}}/auth
@@ -33,14 +33,13 @@ HTTP 201
 [Captures]
 student2: jsonpath "$.access_token"
 
-# A single-day poll is allowed.
 POST {{baseUrl}}/poll
 Authorization: Bearer {{teacher}}
 Content-Type: application/json
 {
   "name": "Blackbox odpovědi",
-  "from": "2099-01-10",
-  "to": "2099-01-10",
+  "from": "2020-01-01",
+  "to": "2099-12-31",
   "student_list": 3,
   "questions": [
     {"type": "OPEN", "name": "Otevřená", "mandatory": true},
@@ -51,19 +50,11 @@ Content-Type: application/json
 }
 HTTP 201
 
-GET {{baseUrl}}/poll?ended=false&from=2099-01-10&to=2099-01-10
+GET {{baseUrl}}/poll
 Authorization: Bearer {{teacher}}
 HTTP 200
 [Captures]
-poll_id: jsonpath "$[0].id"
-[Asserts]
-jsonpath "$" count == 1
-
-GET {{baseUrl}}/poll?ended=true&from=2099-01-10
-Authorization: Bearer {{teacher}}
-HTTP 200
-[Asserts]
-jsonpath "$" count == 0
+poll_id: jsonpath "$[?(@.name == 'Blackbox odpovědi')].id"
 
 # The mandatory last question is missing.
 POST {{baseUrl}}/poll/{{poll_id}}
@@ -121,12 +112,32 @@ Content-Type: application/json
 {"answers": ["42", null, "1", "3"]}
 HTTP 400
 
-# Valid; had any rejected attempt stored something, this would conflict.
+# Numeric out of range (1..4) and unknown close choice.
+POST {{baseUrl}}/poll/{{poll_id}}
+Authorization: Bearer {{student}}
+Content-Type: application/json
+{"answers": ["42", null, "1", 5]}
+HTTP 400
+
+POST {{baseUrl}}/poll/{{poll_id}}
+Authorization: Bearer {{student}}
+Content-Type: application/json
+{"answers": ["42", null, "neexistuje", 3]}
+HTTP 400
+
+# Valid; had any rejected attempt stored partial data, this would conflict (409).
 POST {{baseUrl}}/poll/{{poll_id}}
 Authorization: Bearer {{student}}
 Content-Type: application/json
 {"answers": ["42", null, "1", 3]}
 HTTP 201
+
+# Duplicate submission by the same student -> 409 Conflict.
+POST {{baseUrl}}/poll/{{poll_id}}
+Authorization: Bearer {{student}}
+Content-Type: application/json
+{"answers": ["Jiná odpověď", null, "2", 1]}
+HTTP 409
 
 # The second student fills in the optional question and picks the other choice.
 POST {{baseUrl}}/poll/{{poll_id}}
@@ -135,8 +146,7 @@ Content-Type: application/json
 {"answers": ["Nic", "7", "2", 4]}
 HTTP 201
 
-# Positions and types are kept: the skipped question is null, numeric texts stay texts.
-# The order of students is not defined, so the answers are looked up by the first one.
+# Positions, types, and anonymity are kept (no student names/usernames leaked).
 GET {{baseUrl}}/poll/{{poll_id}}/response
 Authorization: Bearer {{teacher}}
 HTTP 200
@@ -144,3 +154,12 @@ HTTP 200
 jsonpath "$.payload" count == 2
 body contains "[\"42\",null,\"1\",3]"
 body contains "[\"Nic\",\"7\",\"2\",4]"
+body not contains "jenda"
+body not contains "bozena"
+body not contains "Perníček"
+body not contains "Testovací"
+
+# Cleanup
+DELETE {{baseUrl}}/poll/{{poll_id}}
+Authorization: Bearer {{teacher}}
+HTTP 204

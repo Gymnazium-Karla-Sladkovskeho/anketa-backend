@@ -562,4 +562,46 @@ class PollServiceTests {
             questionRepository.create(any(), any(), any(), any(), any())
         }
     }
+
+    @Test
+    fun patchAllowsChangingOnlyEndDateOnActivePoll() = runBlocking {
+        val activePoll = poll.copy(from = LocalDate(2020, 1, 10), to = LocalDate(2099, 1, 20))
+        val extendedTo = LocalDate(2099, 6, 30)
+        coEvery { pollRepository.findByIdOfPollCreator(10, 3) } returns activePoll
+        coEvery { pollRepository.patchOfPollCreator(10, null, extendedTo, null, 3) } returns true
+
+        assertEquals(
+            PollWriteResult.Patched,
+            service.patchOfPollCreator(10, null, extendedTo, null, null, 3)
+        )
+        verifyQuestionsUntouched()
+    }
+
+    @Test
+    fun patchRejectsOtherFieldsOrPastEndDateOnActivePoll() = runBlocking {
+        val activePoll = poll.copy(from = LocalDate(2020, 1, 10), to = LocalDate(2099, 1, 20))
+        coEvery { pollRepository.findByIdOfPollCreator(10, 3) } returns activePoll
+
+        assertEquals(
+            PollWriteResult.Invalid,
+            service.patchOfPollCreator(10, "Nový název", LocalDate(2099, 6, 30), null, null, 3)
+        )
+        assertEquals(
+            PollWriteResult.Invalid,
+            service.patchOfPollCreator(10, null, LocalDate(2020, 1, 15), null, null, 3)
+        )
+        coVerify(exactly = 0) { pollRepository.patchOfPollCreator(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun patchRejectsReopeningEndedPoll() = runBlocking {
+        val endedPoll = poll.copy(from = LocalDate(2020, 1, 10), to = LocalDate(2020, 1, 20))
+        coEvery { pollRepository.findByIdOfPollCreator(10, 3) } returns endedPoll
+
+        assertEquals(
+            PollWriteResult.Invalid,
+            service.patchOfPollCreator(10, null, LocalDate(2099, 6, 30), null, null, 3)
+        )
+        coVerify(exactly = 0) { pollRepository.patchOfPollCreator(any(), any(), any(), any(), any()) }
+    }
 }

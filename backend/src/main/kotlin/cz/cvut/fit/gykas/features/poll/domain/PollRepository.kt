@@ -26,4 +26,5 @@ interface PollRepository {
                                    to: LocalDate?,
                                    studentListId: Int?,
                                    pollCreatorId: Int): Boolean
+    suspend fun findByQuestionId(questionId: Int): Poll?
 }

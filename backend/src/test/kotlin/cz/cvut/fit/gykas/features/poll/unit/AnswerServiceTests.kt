@@ -9,20 +9,28 @@ import cz.cvut.fit.gykas.features.poll.domain.AnswerRepository
 import cz.cvut.fit.gykas.features.poll.domain.AnswerValue
 import cz.cvut.fit.gykas.features.poll.domain.AnswerValue.IntVal
 import cz.cvut.fit.gykas.features.poll.domain.AnswerValue.StringVal
+import cz.cvut.fit.gykas.features.poll.domain.Poll
+import cz.cvut.fit.gykas.features.poll.domain.PollRepository
 import cz.cvut.fit.gykas.features.question.domain.Choice
 import cz.cvut.fit.gykas.features.question.domain.Question
 import cz.cvut.fit.gykas.features.question.domain.QuestionRepository
+import cz.cvut.fit.gykas.features.teacher.domain.Teacher
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.time.Clock
 
 class AnswerServiceTests {
     private data class SavedAnswer(val questionId: Int, val studentId: Int, val text: String)
 
     private val studentId = 5
+    private val teacher = Teacher(3, "Petr", "Svetr", "petr.svetr", true)
     private val open = Question.Open(id = 100, name = "Co se ti líbilo?")
 
     // "3" is a choice on purpose: a numeric text must stay a text.
@@ -30,6 +38,15 @@ class AnswerServiceTests {
         id = 101, name = "Tempo", choices = listOf(Choice("pomalé"), Choice("rychlé"), Choice("3"))
     )
     private val numeric = Question.Numeric(id = 102, name = "Známka")
+
+    private val activePoll = Poll(
+        id = 10,
+        name = "Hodnocení výuky",
+        from = LocalDate(2020, 1, 1),
+        to = LocalDate(2099, 12, 31),
+        questions = listOf(open, close, numeric),
+        teacher = teacher
+    )
 
     private val validOpen = listOf(StringVal("Všechno"), StringVal("42"))
     private val invalidOpen = listOf(StringVal(""), StringVal("  \t\n"), IntVal(42))
@@ -43,7 +60,8 @@ class AnswerServiceTests {
     private val numericIds = mutableSetOf(numeric.id)
     private val answerRepository = mockk<AnswerRepository>()
     private val questionRepository = mockk<QuestionRepository>()
-    private val service = AnswerService(answerRepository, questionRepository)
+    private val pollRepository = mockk<PollRepository>()
+    private val service = AnswerService(answerRepository, questionRepository, pollRepository)
 
     init {
         // Same as the real repository: only text is stored, its type is given by the question.
@@ -52,7 +70,9 @@ class AnswerServiceTests {
             saved += SavedAnswer(firstArg(), secondArg(), text)
             if (firstArg<Int>() in numericIds) IntVal(text.toInt()) else StringVal(text)
         }
+        coEvery { answerRepository.findById(any(), any()) } returns null
         coEvery { questionRepository.findById(any()) } returns null
+        coEvery { pollRepository.findByQuestionId(any()) } returns activePoll
     }
 
     @Test
@@ -129,6 +149,12 @@ class AnswerServiceTests {
     }
 
     @Test
+    fun createRejectsEmptyQuestions() = runBlocking {
+        assertEquals(AnswerWriteResult.Invalid, service.create(listOf(), listOf(), studentId))
+        assertEquals(listOf(), saved)
+    }
+
+    @Test
     fun createRejectsDifferentNumberOfAnswersThanQuestions() = runBlocking {
         for (mandatory in listOf(true, false)) {
             val questions = listOf(open.copy(mandatory = mandatory), numeric.copy(mandatory = mandatory))
@@ -154,6 +180,71 @@ class AnswerServiceTests {
                 service.create(listOf(open.id, 999), listOf(StringVal("Všechno"), answer), studentId)
             )
         }
+        assertEquals(listOf(), saved)
+    }
+
+    @Test
+    fun createRejectsWhenPollNotFoundForQuestion() = runBlocking {
+        coEvery { pollRepository.findByQuestionId(open.id) } returns null
+        coEvery { questionRepository.findById(open.id) } returns open
+
+        assertEquals(
+            AnswerWriteResult.Invalid,
+            service.create(listOf(open.id), listOf(StringVal("Všechno")), studentId)
+        )
+        assertEquals(listOf(), saved)
+    }
+
+    @Test
+    fun createRejectsFuturePoll() = runBlocking {
+        val futurePoll = activePoll.copy(from = LocalDate(2099, 1, 1), to = LocalDate(2099, 12, 31))
+        coEvery { pollRepository.findByQuestionId(open.id) } returns futurePoll
+        coEvery { questionRepository.findById(open.id) } returns open
+
+        assertEquals(
+            AnswerWriteResult.Invalid,
+            service.create(listOf(open.id), listOf(StringVal("Všechno")), studentId)
+        )
+        assertEquals(listOf(), saved)
+    }
+
+    @Test
+    fun createRejectsEndedPoll() = runBlocking {
+        val endedPoll = activePoll.copy(from = LocalDate(2020, 1, 1), to = LocalDate(2020, 12, 31))
+        coEvery { pollRepository.findByQuestionId(open.id) } returns endedPoll
+        coEvery { questionRepository.findById(open.id) } returns open
+
+        assertEquals(
+            AnswerWriteResult.Invalid,
+            service.create(listOf(open.id), listOf(StringVal("Všechno")), studentId)
+        )
+        assertEquals(listOf(), saved)
+    }
+
+    @Test
+    fun createAcceptsPollActiveToday() = runBlocking {
+        val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+        val singleDayPoll = activePoll.copy(from = today, to = today)
+        coEvery { pollRepository.findByQuestionId(open.id) } returns singleDayPoll
+        coEvery { questionRepository.findById(open.id) } returns open
+
+        assertIs<AnswerWriteResult.Created>(
+            service.create(listOf(open.id), listOf(StringVal("Všechno")), studentId)
+        )
+        assertEquals(listOf(SavedAnswer(open.id, studentId, "Všechno")), saved)
+    }
+
+    @Test
+    fun createReturnsConflictWhenStudentAlreadyAnswered() = runBlocking {
+        coEvery { questionRepository.findById(open.id) } returns open
+        coEvery { questionRepository.findById(numeric.id) } returns numeric
+        // Even if only one question already has an answer, the whole submission must fail with Conflict.
+        coEvery { answerRepository.findById(numeric.id, studentId) } returns mockk()
+
+        assertEquals(
+            AnswerWriteResult.Conflict,
+            service.create(listOf(open.id, numeric.id), listOf(StringVal("Všechno"), IntVal(2)), studentId)
+        )
         assertEquals(listOf(), saved)
     }
 

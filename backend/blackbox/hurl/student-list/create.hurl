@@ -7,22 +7,24 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-token: jsonpath "$.access_token"
+kramnyToken: jsonpath "$.access_token"
 
 POST {{baseUrl}}/student_list
-Authorization: Bearer {{token}}
+Authorization: Bearer {{kramnyToken}}
 Content-Type: application/json
 
 {
   "students": [1]
 }
 HTTP 201
+[Captures]
+unnamedId1: jsonpath "$.id"
 [Asserts]
-jsonpath "$.id" == 12
+jsonpath "$.id" isInteger
 jsonpath "$.name" == null
 
 POST {{baseUrl}}/student_list
-Authorization: Bearer {{token}}
+Authorization: Bearer {{kramnyToken}}
 Content-Type: application/json
 
 {
@@ -30,27 +32,30 @@ Content-Type: application/json
   "students": [1]
 }
 HTTP 201
+[Captures]
+unnamedId2: jsonpath "$.id"
 [Asserts]
-jsonpath "$.id" == 13
+jsonpath "$.id" isInteger
+jsonpath "$.id" != {{unnamedId1}}
 jsonpath "$.name" == null
 
-GET {{baseUrl}}/student_list/12
-Authorization: Bearer {{token}}
+GET {{baseUrl}}/student_list/{{unnamedId1}}
+Authorization: Bearer {{kramnyToken}}
 HTTP 200
 [Asserts]
 jsonpath "$.name" == null
 jsonpath "$.students[0].id" == 1
 
 GET {{baseUrl}}/student_list
-Authorization: Bearer {{token}}
+Authorization: Bearer {{kramnyToken}}
 HTTP 200
 [Asserts]
 jsonpath "$[?(@.id == 2)].id" not exists
-jsonpath "$[?(@.id == 12)].id" not exists
-jsonpath "$[?(@.id == 13)].id" not exists
+jsonpath "$[?(@.id == {{unnamedId1}})].id" not exists
+jsonpath "$[?(@.id == {{unnamedId2}})].id" not exists
 
 POST {{baseUrl}}/student_list
-Authorization: Bearer {{token}}
+Authorization: Bearer {{kramnyToken}}
 Content-Type: application/json
 
 {
@@ -60,7 +65,7 @@ Content-Type: application/json
 HTTP 400
 
 POST {{baseUrl}}/student_list
-Authorization: Bearer {{token}}
+Authorization: Bearer {{kramnyToken}}
 Content-Type: application/json
 
 {
@@ -68,11 +73,13 @@ Content-Type: application/json
   "students": [1]
 }
 HTTP 201
+[Captures]
+kramnySharedId: jsonpath "$.id"
 [Asserts]
-jsonpath "$.id" == 14
+jsonpath "$.id" isInteger
 
 POST {{baseUrl}}/student_list
-Authorization: Bearer {{token}}
+Authorization: Bearer {{kramnyToken}}
 Content-Type: application/json
 
 {
@@ -90,10 +97,10 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-token: jsonpath "$.access_token"
+jindraToken: jsonpath "$.access_token"
 
 POST {{baseUrl}}/student_list
-Authorization: Bearer {{token}}
+Authorization: Bearer {{jindraToken}}
 Content-Type: application/json
 
 {
@@ -101,33 +108,25 @@ Content-Type: application/json
   "students": [1]
 }
 HTTP 201
+[Captures]
+jindraSharedId: jsonpath "$.id"
 [Asserts]
-jsonpath "$.id" == 15
+jsonpath "$.id" isInteger
+jsonpath "$.id" != {{kramnySharedId}}
 
-DELETE {{baseUrl}}/student_list/15
-Authorization: Bearer {{token}}
+DELETE {{baseUrl}}/student_list/{{jindraSharedId}}
+Authorization: Bearer {{jindraToken}}
 HTTP 204
 
-POST {{baseUrl}}/auth
-Content-Type: application/json
-
-{
-  "username": "kramny",
-  "password": "p2%123a"
-}
-HTTP 201
-[Captures]
-token: jsonpath "$.access_token"
-
 GET {{baseUrl}}/student_list
-Authorization: Bearer {{token}}
+Authorization: Bearer {{kramnyToken}}
 HTTP 200
 [Asserts]
-jsonpath "$[?(@.name == 'shared-list')].id" == 14
-jsonpath "$[?(@.id == 16)].id" not exists
+jsonpath "$[?(@.name == 'shared-list')].id" == {{kramnySharedId}}
+jsonpath "$[?(@.id == {{jindraSharedId}})].id" not exists
 
-PUT {{baseUrl}}/student_list/14
-Authorization: Bearer {{token}}
+PUT {{baseUrl}}/student_list/{{kramnySharedId}}
+Authorization: Bearer {{kramnyToken}}
 Content-Type: application/json
 
 {
@@ -136,21 +135,21 @@ Content-Type: application/json
 }
 HTTP 400
 
-GET {{baseUrl}}/student_list/14
-Authorization: Bearer {{token}}
+GET {{baseUrl}}/student_list/{{kramnySharedId}}
+Authorization: Bearer {{kramnyToken}}
 HTTP 200
 [Asserts]
 jsonpath "$.name" == "shared-list"
 jsonpath "$.students[0].id" == 1
 
-DELETE {{baseUrl}}/student_list/12
-Authorization: Bearer {{token}}
+DELETE {{baseUrl}}/student_list/{{unnamedId1}}
+Authorization: Bearer {{kramnyToken}}
 HTTP 204
 
-DELETE {{baseUrl}}/student_list/13
-Authorization: Bearer {{token}}
+DELETE {{baseUrl}}/student_list/{{unnamedId2}}
+Authorization: Bearer {{kramnyToken}}
 HTTP 204
 
-DELETE {{baseUrl}}/student_list/14
-Authorization: Bearer {{token}}
+DELETE {{baseUrl}}/student_list/{{kramnySharedId}}
+Authorization: Bearer {{kramnyToken}}
 HTTP 204

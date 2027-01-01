@@ -1,5 +1,6 @@
 package cz.cvut.fit.gykas.features.poll.infrastructure
 
+import cz.cvut.fit.gykas.features.poll.domain.Answer
 import cz.cvut.fit.gykas.features.poll.domain.AnswerValue
 import cz.cvut.fit.gykas.features.question.domain.Question
 import cz.cvut.fit.gykas.features.question.infrastructure.QuestionEntity

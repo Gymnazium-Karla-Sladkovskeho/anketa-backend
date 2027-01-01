@@ -45,6 +45,7 @@ private fun PollWriteResult.toStatus() = when (this) {
 private fun AnswerWriteResult.toStatus() = when (this) {
     is AnswerWriteResult.Created -> HttpStatusCode.Created
     AnswerWriteResult.Invalid -> HttpStatusCode.BadRequest
+    AnswerWriteResult.Conflict -> HttpStatusCode.Conflict
 }
 
 fun Route.pollModule(pollService: PollService, answerService: AnswerService, authService: AuthService) {
@@ -76,7 +77,10 @@ fun Route.pollModule(pollService: PollService, answerService: AnswerService, aut
         get {
             val userId = getUserId() ?: return@get call.respond(HttpStatusCode.Unauthorized)
 
-            val ended = call.queryParameters["ended"]?.toBooleanStrictOrNull()
+            val ended = call.queryParameters["ended"]?.let {
+                it.toBooleanStrictOrNull() ?: return@get call.respond(HttpStatusCode.BadRequest)
+            }
+
             val (from, to) = try {
                 val from = call.parameters["from"]?.let { LocalDate.parse(it) }
                 val to = call.parameters["to"]?.let { LocalDate.parse(it) }

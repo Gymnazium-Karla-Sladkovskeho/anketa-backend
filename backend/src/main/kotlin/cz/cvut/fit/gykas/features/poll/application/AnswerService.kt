@@ -5,16 +5,23 @@ import cz.cvut.fit.gykas.core.pagination.PageRequest
 import cz.cvut.fit.gykas.features.poll.domain.Answer
 import cz.cvut.fit.gykas.features.poll.domain.AnswerRepository
 import cz.cvut.fit.gykas.features.poll.domain.AnswerValue
+import cz.cvut.fit.gykas.features.poll.domain.PollRepository
 import cz.cvut.fit.gykas.features.question.domain.Question
 import cz.cvut.fit.gykas.features.question.domain.QuestionRepository
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 sealed interface AnswerWriteResult {
     data class Created(val answer: Answer) : AnswerWriteResult
     data object Invalid : AnswerWriteResult
+    data object Conflict : AnswerWriteResult
 }
 
 class AnswerService(
-    private val answerRepository: AnswerRepository, private val questionRepository: QuestionRepository
+    private val answerRepository: AnswerRepository,
+    private val questionRepository: QuestionRepository,
+    private val pollRepository: PollRepository
 ) {
     private fun verifyAnswerToQuestion(answer: AnswerValue?, question: Question): Boolean {
         if (answer == null) {
@@ -48,6 +55,25 @@ class AnswerService(
             return AnswerWriteResult.Invalid
         }
 
+        if (questionIds.isEmpty()) {
+            return AnswerWriteResult.Invalid
+        }
+
+        val inRange = with(
+            pollRepository.findByQuestionId(questionIds[0])
+                ?: return AnswerWriteResult.Invalid
+        ) {
+            with(Clock.System.now()) {
+                toLocalDateTime(TimeZone.currentSystemDefault()).date
+            }.let {
+                it in from..to
+            }
+        }
+
+        if (!inRange) {
+            return AnswerWriteResult.Invalid
+        }
+
         val questionToAnswer = questionIds.zip(answers)
 
         val ok = questionToAnswer.all { (questionId, answer) ->
@@ -58,6 +84,14 @@ class AnswerService(
 
         if (!ok) {
             return AnswerWriteResult.Invalid
+        }
+
+        val noConflict = questionToAnswer.all { (questionId, _) ->
+            answerRepository.findById(questionId, studentId) == null
+        }
+
+        if (!noConflict) {
+            return AnswerWriteResult.Conflict
         }
 
         return AnswerWriteResult.Created(Answer(questionToAnswer.map { (questionId, answer) ->

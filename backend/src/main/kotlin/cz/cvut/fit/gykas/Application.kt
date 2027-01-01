@@ -60,7 +60,7 @@ fun Application.module() {
         provide { TeacherService(resolve(), resolve(), resolve(), resolve()) }
         provide { TemplateService(resolve()) }
         provide { PollService(resolve(), resolve(), resolve()) }
-        provide { AnswerService(resolve(), resolve()) }
+        provide { AnswerService(resolve(), resolve(), resolve()) }
         provide<TeacherRepository> { TeacherRepositoryImpl() }
         provide<TemplateRepository> { TemplateRepositoryImpl() }
         provide<PollCreatorRepository> { PollCreatorRepositoryImpl() }

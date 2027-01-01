@@ -109,19 +109,31 @@ class PollService(
             toLocalDateTime(TimeZone.currentSystemDefault()).date
         }
 
-        val nextFrom = it.from
-        val nextTo = to ?: it.to
-
-        if (today >= nextFrom) {
+        if (today > it.to) {
             return PollWriteResult.Invalid
         }
 
-        if (nextTo < nextFrom) {
-            return PollWriteResult.Invalid
-        }
+        if (today >= it.from) {
+            if (name != null || studentListId != null || questions != null) {
+                return PollWriteResult.Invalid
+            }
+            if (to == null || to < today) {
+                return PollWriteResult.Invalid
+            }
+        } else {
+            val nextTo = to ?: it.to
 
-        if (name?.isBlank() == true) {
-            return PollWriteResult.Invalid
+            if (nextTo < it.from) {
+                return PollWriteResult.Invalid
+            }
+
+            if (name?.isBlank() == true) {
+                return PollWriteResult.Invalid
+            }
+
+            if (questions != null && questions.any { q -> q is Question.Close && q.choices.isEmpty() }) {
+                return PollWriteResult.Invalid
+            }
         }
 
         val newStudentListId = studentListId?.let {

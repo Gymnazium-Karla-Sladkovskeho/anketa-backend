@@ -10,7 +10,10 @@ import cz.cvut.fit.gykas.features.poll.domain.AnswerValue
 import cz.cvut.fit.gykas.features.question.infrastructure.QuestionEntity
 import cz.cvut.fit.gykas.features.question.infrastructure.Questions
 import cz.cvut.fit.gykas.features.student.infrastructure.StudentEntity
+import cz.cvut.fit.gykas.features.student.infrastructure.Students
 import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.dao.id.CompositeID
+import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.innerJoin
@@ -66,7 +69,9 @@ class AnswerRepositoryImpl : AnswerRepository {
             }
 
         val domainAnswers = paginatedStudentIds.payload.map { studentId ->
-            Answer(questions.map { answers[studentId to it.id.value]?.let { text -> toAnswerValue(text, it) } })
+            Answer(questions.map {
+                answers[studentId to it.id.value]?.let { text -> toAnswerValue(text, it) }
+            })
         }
 
         Page(
@@ -75,5 +80,16 @@ class AnswerRepositoryImpl : AnswerRepository {
             page.size,
             domainAnswers
         )
+    }
+
+    override suspend fun findById(
+        questionId: Int,
+        studentId: Int
+    ): AnswerValue? = dbQuery {
+        with(AnswerEntity.find {
+            (Answers.question eq questionId) and (Answers.student eq studentId)
+        }.firstOrNull() ?: return@dbQuery null) {
+            toAnswerValue(answer, question)
+        }
     }
 }

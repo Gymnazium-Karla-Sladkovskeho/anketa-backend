@@ -7,12 +7,9 @@ import cz.cvut.fit.gykas.core.pagination.infrastructure.paginate
 import cz.cvut.fit.gykas.features.poll.domain.Poll
 import cz.cvut.fit.gykas.features.poll.domain.PollRepository
 import cz.cvut.fit.gykas.features.pollcreator.infrastructure.PollCreatorEntity
+import cz.cvut.fit.gykas.features.question.infrastructure.Questions
 import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentListEntity
 import cz.cvut.fit.gykas.features.studentlist.infrastructure.StudentListsStudents
-import cz.cvut.fit.gykas.features.teacher.domain.Teacher
-import cz.cvut.fit.gykas.features.teacher.infrastructure.TeacherEntity
-import cz.cvut.fit.gykas.features.teacher.infrastructure.Teachers
-import cz.cvut.fit.gykas.features.teacher.infrastructure.toDomain
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -29,7 +26,7 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import kotlin.time.Clock
 
 class PollRepositoryImpl : PollRepository {
-    private val filterByPollCrator: (Int) -> Op<Boolean> = { cr -> Polls.pollCreator eq cr }
+    private val filterByPollCreator: (Int) -> Op<Boolean> = { cr -> Polls.pollCreator eq cr }
 
     override suspend fun findAllPaginated(page: PageRequest): Page<Poll> = dbQuery {
         Polls.selectAll().paginate(page) {
@@ -82,7 +79,7 @@ class PollRepositoryImpl : PollRepository {
     }
 
     override suspend fun findByIdOfPollCreator(id: Int, pollCreatorId: Int): Poll? = dbQuery {
-        PollEntity.find { (Polls.id eq id and filterByPollCrator(pollCreatorId)) }
+        PollEntity.find { (Polls.id eq id and filterByPollCreator(pollCreatorId)) }
             .firstOrNull()?.toDomain()
     }
 
@@ -100,7 +97,7 @@ class PollRepositoryImpl : PollRepository {
             val fromFilter: Op<Boolean> = from?.let { Polls.startDate greaterEq from } ?: Op.TRUE
             val toFilter: Op<Boolean> = to?.let { Polls.endDate lessEq to } ?: Op.TRUE
 
-            PollEntity.find { (endedFilter and fromFilter and toFilter and filterByPollCrator(pollCreatorId)) }
+            PollEntity.find { (endedFilter and fromFilter and toFilter and filterByPollCreator(pollCreatorId)) }
                 .map { it.toDomain() }
                 .toTypedArray()
         }
@@ -126,7 +123,7 @@ class PollRepositoryImpl : PollRepository {
     }
 
     override suspend fun deleteOfPollCreator(id: Int, pollCreatorId: Int): Boolean = dbQuery {
-        PollEntity.find { (Polls.id eq id and filterByPollCrator(pollCreatorId)) }
+        PollEntity.find { (Polls.id eq id and filterByPollCreator(pollCreatorId)) }
             .firstOrNull()?.also { it.delete() } != null
     }
 
@@ -137,7 +134,7 @@ class PollRepositoryImpl : PollRepository {
         studentListId: Int?,
         pollCreatorId: Int
     ): Boolean = dbQuery {
-        PollEntity.find { (Polls.id eq id and filterByPollCrator(pollCreatorId)) }
+        PollEntity.find { (Polls.id eq id and filterByPollCreator(pollCreatorId)) }
             .firstOrNull()?.apply {
                 name?.let { this.name = it }
                 to?.let { endDate = it }
@@ -145,5 +142,19 @@ class PollRepositoryImpl : PollRepository {
             } ?: return@dbQuery false
 
         true
+    }
+
+    override suspend fun findByQuestionId(questionId: Int): Poll? = dbQuery {
+        Questions.innerJoin(
+            otherTable = Polls,
+            onColumn = { Questions.poll },
+            otherColumn = { Polls.id }
+        ).select(Polls.columns)
+            .where { Questions.id eq questionId }
+            .toList()
+            .map {
+                PollEntity.wrapRow(it).toDomain()
+            }
+            .firstOrNull()
     }
 }
